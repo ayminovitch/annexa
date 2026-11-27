@@ -1,6 +1,7 @@
 import asyncio
 import uuid
 from collections.abc import Awaitable, Callable
+from typing import Any
 
 import asyncpg
 from httpx import AsyncClient
@@ -10,14 +11,17 @@ from annexa.identity.domain.entities import Role
 from tests.integration.conftest import APP_URL, Org
 
 
-async def create_system(client: AsyncClient, headers: dict[str, str], **body: object) -> dict:  # type: ignore[type-arg]
+async def create_system(
+    client: AsyncClient, headers: dict[str, str], **body: object
+) -> dict[str, Any]:
     response = await client.post(
         "/systems",
         json={"name": "Candidate Screener", "description": "Ranks job applicants by CV", **body},
         headers=headers,
     )
     assert response.status_code == 201, response.text
-    return response.json()  # type: ignore[no-any-return]
+    data: dict[str, Any] = response.json()
+    return data
 
 
 async def test_crud_and_conflicts(

@@ -35,6 +35,7 @@ from annexa.shared.application.ratelimit import RateLimiter
 from annexa.shared.domain.ids import TenantId
 from annexa.shared.domain.time import Clock, SystemClock
 from annexa.shared.infrastructure.database import Database
+from annexa.shared.infrastructure.llm.anthropic import AnthropicProvider
 from annexa.shared.infrastructure.llm.common import DisabledLLMProvider
 from annexa.shared.infrastructure.llm.gemini import GeminiProvider
 from annexa.shared.infrastructure.llm.openai_compatible import OpenAICompatibleProvider
@@ -47,18 +48,20 @@ class LanguageModels:
     embeddings: EmbeddingProvider
 
 
-def build_language_models(settings: Settings) -> LanguageModels:
-    if settings.llm_provider == "gemini" and settings.gemini_api_key is not None:
-        gemini = GeminiProvider(
-            settings.gemini_api_key.get_secret_value(),
-            model=settings.gemini_model,
-            embedding_model=settings.gemini_embedding_model,
+def _openai_like(settings: Settings, kind: str) -> OpenAICompatibleProvider | None:
+    if kind == "openrouter" and settings.openrouter_api_key is not None:
+        return OpenAICompatibleProvider(
+            base_url=settings.openrouter_base_url,
+            api_key=settings.openrouter_api_key.get_secret_value(),
+            model=settings.openrouter_model,
+            embedding_model=settings.openrouter_embedding_model,
             dimensions=EMBEDDING_DIMENSIONS,
             timeout_seconds=settings.llm_timeout_seconds,
+            name="openrouter",
+            extra_headers={"HTTP-Referer": settings.public_url, "X-Title": "Annexa"},
         )
-        return LanguageModels(llm=gemini, embeddings=gemini)
-    if settings.llm_provider == "openai_compatible" and settings.openai_api_key is not None:
-        openai = OpenAICompatibleProvider(
+    if kind == "openai_compatible" and settings.openai_api_key is not None:
+        return OpenAICompatibleProvider(
             base_url=settings.openai_base_url,
             api_key=settings.openai_api_key.get_secret_value(),
             model=settings.openai_model,
@@ -66,9 +69,42 @@ def build_language_models(settings: Settings) -> LanguageModels:
             dimensions=EMBEDDING_DIMENSIONS,
             timeout_seconds=settings.llm_timeout_seconds,
         )
-        return LanguageModels(llm=openai, embeddings=openai)
+    return None
+
+
+def _gemini(settings: Settings) -> GeminiProvider | None:
+    if settings.gemini_api_key is None:
+        return None
+    return GeminiProvider(
+        settings.gemini_api_key.get_secret_value(),
+        model=settings.gemini_model,
+        embedding_model=settings.gemini_embedding_model,
+        dimensions=EMBEDDING_DIMENSIONS,
+        timeout_seconds=settings.llm_timeout_seconds,
+    )
+
+
+def build_language_models(settings: Settings) -> LanguageModels:
     disabled = DisabledLLMProvider()
-    return LanguageModels(llm=disabled, embeddings=disabled)
+    llm: LLMProvider = disabled
+    if settings.llm_provider == "gemini":
+        llm = _gemini(settings) or disabled
+    elif settings.llm_provider in ("openrouter", "openai_compatible"):
+        llm = _openai_like(settings, settings.llm_provider) or disabled
+    elif settings.llm_provider == "anthropic" and settings.anthropic_api_key is not None:
+        llm = AnthropicProvider(
+            api_key=settings.anthropic_api_key.get_secret_value(),
+            model=settings.anthropic_model,
+            timeout_seconds=settings.llm_timeout_seconds,
+        )
+
+    embedding_kind = settings.resolved_embedding_provider
+    embeddings: EmbeddingProvider = disabled
+    if embedding_kind == "gemini":
+        embeddings = _gemini(settings) or disabled
+    elif embedding_kind in ("openrouter", "openai_compatible"):
+        embeddings = _openai_like(settings, embedding_kind) or disabled
+    return LanguageModels(llm=llm, embeddings=embeddings)
 
 
 class TenantWebhookSecrets(WebhookSecrets):

@@ -1,4 +1,5 @@
 import socket
+from collections.abc import Awaitable, Callable
 
 import anyio
 import pytest
@@ -65,7 +66,9 @@ def test_sse_frame_splits_lines_so_model_output_cannot_inject_events() -> None:
     assert frame == "event: token\ndata: hello\ndata: event: hijack\ndata: data: x\n\n"
 
 
-def _fake_resolver(addresses: list[str]):  # type: ignore[no-untyped-def]
+def _fake_resolver(
+    addresses: list[str],
+) -> Callable[..., Awaitable[list[tuple[object, ...]]]]:
     async def resolve(host: str, port: int, **_: object) -> list[tuple[object, ...]]:
         return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (a, port)) for a in addresses]
 

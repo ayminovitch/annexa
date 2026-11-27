@@ -5,6 +5,7 @@ from typing import Annotated
 
 import httpx
 import typer
+from sqlalchemy import text
 
 from annexa.assessment.application.keyword_classifier import KeywordClassifier
 from annexa.entrypoints.di import Container
@@ -86,6 +87,57 @@ def run_eval(
     report = asyncio.run(work())
     typer.echo(format_report(report, "LLM classifier" if use_llm else "Keyword classifier"))
     if not report.passed:
+        raise typer.Exit(code=1)
+
+
+@app.command(help="Check the database, Redis, language model and embeddings live.")
+def doctor() -> None:
+    async def work(container: Container) -> list[tuple[str, bool, str]]:
+        results: list[tuple[str, bool, str]] = []
+
+        async def check(name: str, probe: Callable[[], Awaitable[str]]) -> None:
+            try:
+                results.append((name, True, await probe()))
+            except Exception as exc:
+                results.append((name, False, f"{type(exc).__name__}: {exc}"[:200]))
+
+        async def database() -> str:
+            async with container.database.engine.connect() as conn:
+                version = (await conn.execute(text("SHOW server_version"))).scalar_one()
+                head = (
+                    await conn.execute(text("SELECT version_num FROM alembic_version"))
+                ).scalar_one()
+            return f"PostgreSQL {version}, migration {head}"
+
+        async def redis() -> str:
+            await container.redis.ping()
+            return "ping ok"
+
+        async def llm() -> str:
+            reply = await container.models.llm.generate_text("Reply with the single word OK.")
+            return f"{container.models.llm.name}: {reply.strip()[:40]!r}"
+
+        async def embeddings() -> str:
+            vector = await container.models.embeddings.embed_query("Article 50 transparency")
+            return f"{len(vector)} dimensions"
+
+        async def regulation() -> str:
+            async with container.uow(bypass=True) as uow:
+                count = await uow.chunks.count(container.settings.regulation_version)
+            return f"{count} chunks ingested"
+
+        await check("database", database)
+        await check("redis", redis)
+        await check("language model", llm)
+        await check("embeddings", embeddings)
+        await check("regulation text", regulation)
+        results.append(("rule pack", True, container.rulepack.version))
+        return results
+
+    results = _run(work)
+    for name, ok, detail in results:
+        typer.echo(f"{'ok  ' if ok else 'FAIL'}  {name:<16} {detail}")
+    if not all(ok for _, ok, _ in results):
         raise typer.Exit(code=1)
 
 

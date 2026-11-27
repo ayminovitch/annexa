@@ -8,8 +8,6 @@ from annexa.shared.infrastructure.llm.common import normalise
 
 
 class OpenAICompatibleProvider:
-    name = "openai_compatible"
-
     def __init__(
         self,
         *,
@@ -19,11 +17,16 @@ class OpenAICompatibleProvider:
         embedding_model: str,
         dimensions: int,
         timeout_seconds: float,
+        name: str = "openai_compatible",
+        extra_headers: dict[str, str] | None = None,
+        transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
+        self.name = name
         self._client = httpx.AsyncClient(
             base_url=base_url.rstrip("/"),
-            headers={"Authorization": f"Bearer {api_key}"},
+            headers={"Authorization": f"Bearer {api_key}", **(extra_headers or {})},
             timeout=httpx.Timeout(timeout_seconds),
+            transport=transport,
         )
         self._model = model
         self._embedding_model = embedding_model

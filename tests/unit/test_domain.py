@@ -1,5 +1,7 @@
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 
@@ -28,17 +30,15 @@ from annexa.shared.domain.ids import (
 NOW = datetime(2026, 11, 27, tzinfo=UTC)
 
 
-def make_system(**overrides: object) -> AISystem:
-    fields: dict[str, object] = {
-        "id": SystemId(uuid.uuid4()),
-        "tenant_id": TenantId(uuid.uuid4()),
-        "name": "  Candidate Screener ",
-        "description": "Ranks applicants",
-        "owner_id": UserId(uuid.uuid4()),
-        "created_at": NOW,
-    }
-    fields.update(overrides)
-    return AISystem(**fields)  # type: ignore[arg-type]
+def make_system(name: str = "  Candidate Screener ") -> AISystem:
+    return AISystem(
+        id=SystemId(uuid.uuid4()),
+        tenant_id=TenantId(uuid.uuid4()),
+        name=name,
+        description="Ranks applicants",
+        owner_id=UserId(uuid.uuid4()),
+        created_at=NOW,
+    )
 
 
 def test_new_system_is_draft_and_name_is_trimmed() -> None:
@@ -50,15 +50,16 @@ def test_new_system_is_draft_and_name_is_trimmed() -> None:
 
 def test_state_cannot_be_injected_through_constructor() -> None:
     with pytest.raises(TypeError):
-        AISystem(  # type: ignore[call-arg]
-            id=SystemId(uuid.uuid4()),
-            tenant_id=TenantId(uuid.uuid4()),
-            name="x",
-            description="",
-            owner_id=UserId(uuid.uuid4()),
-            created_at=NOW,
-            _state=SystemState.APPROVED,
-        )
+        fields: dict[str, Any] = {
+            "id": SystemId(uuid.uuid4()),
+            "tenant_id": TenantId(uuid.uuid4()),
+            "name": "x",
+            "description": "",
+            "owner_id": UserId(uuid.uuid4()),
+            "created_at": NOW,
+            "_state": SystemState.APPROVED,
+        }
+        AISystem(**fields)
 
 
 def test_full_lifecycle() -> None:
@@ -82,9 +83,9 @@ def test_full_lifecycle() -> None:
         lambda s: s.return_to_draft(NOW),
     ],
 )
-def test_invalid_transitions_from_draft(action: object) -> None:
+def test_invalid_transitions_from_draft(action: Callable[[AISystem], None]) -> None:
     with pytest.raises(InvalidStateTransitionError):
-        action(make_system())  # type: ignore[operator]
+        action(make_system())
 
 
 def test_cannot_approve_unclassified() -> None:

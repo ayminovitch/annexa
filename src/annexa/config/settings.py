@@ -9,6 +9,10 @@ DEV_JWT_SECRET = "dev-only-jwt-secret-not-for-production-use-0000"
 DEV_ENCRYPTION_KEY = "ZGV2LW9ubHktZW5jcnlwdGlvbi1rZXktMzJieXRlcyE="
 
 
+type LLMProviderName = Literal["none", "gemini", "openai_compatible", "openrouter", "anthropic"]
+type EmbeddingProviderName = Literal["auto", "none", "gemini", "openai_compatible", "openrouter"]
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
@@ -27,7 +31,8 @@ class Settings(BaseSettings):
 
     secret_encryption_key: SecretStr | None = None
 
-    llm_provider: Literal["none", "gemini", "openai_compatible"] = "none"
+    llm_provider: LLMProviderName = "none"
+    embedding_provider: EmbeddingProviderName = "auto"
     llm_timeout_seconds: float = 60.0
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-2.5-flash"
@@ -36,6 +41,13 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr | None = None
     openai_model: str = "gpt-4.1-mini"
     openai_embedding_model: str = "text-embedding-3-small"
+    openrouter_api_key: SecretStr | None = None
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    openrouter_model: str = "google/gemini-2.5-flash"
+    openrouter_embedding_model: str = "openai/text-embedding-3-small"
+    anthropic_api_key: SecretStr | None = None
+    anthropic_model: str = "claude-haiku-5-5"
+    public_url: str = "http://localhost:8000"
 
     screening_mode: Literal["auto", "keyword", "llm"] = "auto"
     require_four_eyes_approval: bool = False
@@ -66,6 +78,14 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
+
+    @property
+    def resolved_embedding_provider(self) -> str:
+        if self.embedding_provider != "auto":
+            return self.embedding_provider
+        if self.llm_provider == "anthropic":
+            return "none"
+        return self.llm_provider
 
     @property
     def uses_llm_screening(self) -> bool:
@@ -102,6 +122,10 @@ class Settings(BaseSettings):
             problems.append("GEMINI_API_KEY is required when LLM_PROVIDER=gemini")
         if self.llm_provider == "openai_compatible" and self.openai_api_key is None:
             problems.append("OPENAI_API_KEY is required when LLM_PROVIDER=openai_compatible")
+        if self.llm_provider == "openrouter" and self.openrouter_api_key is None:
+            problems.append("OPENROUTER_API_KEY is required when LLM_PROVIDER=openrouter")
+        if self.llm_provider == "anthropic" and self.anthropic_api_key is None:
+            problems.append("ANTHROPIC_API_KEY is required when LLM_PROVIDER=anthropic")
         if problems:
             raise ValueError("; ".join(problems))
         return self
