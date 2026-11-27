@@ -1,77 +1,80 @@
+x-app: &app
+  build:
+    context: .
+    dockerfile: deploy/docker/Dockerfile
+  env_file:
+    - path: .env
+      required: false
+  environment: &app-env
+    ENVIRONMENT: ${ENVIRONMENT:-development}
+    DATABASE_URL: postgresql+asyncpg://annexa_app:${APP_DB_PASSWORD:-annexa-app-dev}@postgres:5432/annexa
+    REDIS_URL: redis://redis:6379/0
+  restart: unless-stopped
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+
 services:
   postgres:
     image: pgvector/pgvector:pg17
     environment:
       POSTGRES_USER: annexa
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: annexa_dev
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-annexa-owner-dev}
+      POSTGRES_DB: annexa
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-annexa-app-dev}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./deploy/postgres:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U annexa -d annexa_dev"]
+      test: ["CMD-SHELL", "pg_isready -U annexa -d annexa"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 20
+    restart: unless-stopped
 
   redis:
     image: redis:7
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 20
+    restart: unless-stopped
 
   migrate:
-    build:
-      context: .
-      dockerfile: deploy/docker/Dockerfile
+    <<: *app
     command: ["alembic", "upgrade", "head"]
     environment:
-      DATABASE_URL: postgresql+asyncpg://annexa:password@postgres:5432/annexa_dev
+      <<: *app-env
+      MIGRATION_DATABASE_URL: postgresql+asyncpg://annexa:${POSTGRES_PASSWORD:-annexa-owner-dev}@postgres:5432/annexa
+    restart: "no"
     depends_on:
       postgres:
         condition: service_healthy
-    restart: "no"
 
   api:
-    build:
-      context: .
-      dockerfile: deploy/docker/Dockerfile
+    <<: *app
     ports:
-      - "8000:8000"
-    environment:
-      DATABASE_URL: postgresql+asyncpg://annexa:password@postgres:5432/annexa_dev
-      REDIS_URL: redis://redis:6379/0
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-      redis:
-        condition: service_healthy
+      - "127.0.0.1:8000:8000"
 
   worker:
-    build:
-      context: .
-      dockerfile: deploy/docker/Dockerfile
-    command:
-      [
-        "celery",
-        "-A",
-        "annexa.entrypoints.worker:celery_app",
-        "worker",
-        "--loglevel=info",
-      ]
-    environment:
-      DATABASE_URL: postgresql+asyncpg://annexa:password@postgres:5432/annexa_dev
-      REDIS_URL: redis://redis:6379/0
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-      redis:
-        condition: service_healthy
+    <<: *app
+    command: ["celery", "-A", "annexa.entrypoints.worker:celery_app", "worker", "--loglevel=INFO", "--concurrency=2"]
+    healthcheck:
+      disable: true
+
+  beat:
+    <<: *app
+    command: ["celery", "-A", "annexa.entrypoints.worker:celery_app", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
+    healthcheck:
+      disable: true
 
 volumes:
   pgdata:

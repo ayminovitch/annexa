@@ -1,49 +1,114 @@
-name: Annexa CI
+name: CI
 
 on:
   push:
     branches: [main, master]
   pull_request:
 
-jobs:
-  quality-and-evals:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+permissions:
+  contents: read
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v10
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: annexa
+          POSTGRES_PASSWORD: annexa
+          POSTGRES_DB: annexa_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U annexa -d annexa_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      MIGRATION_DATABASE_URL: postgresql+asyncpg://annexa:annexa@localhost:5432/annexa_test
+      TEST_MIGRATION_DATABASE_URL: postgresql+asyncpg://annexa:annexa@localhost:5432/annexa_test
+      TEST_DATABASE_URL: postgresql+asyncpg://annexa_app:annexa_app@localhost:5432/annexa_test
+      DATABASE_URL: postgresql+asyncpg://annexa_app:annexa_app@localhost:5432/annexa_test
+      REDIS_URL: redis://localhost:6379/0
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
 
-      - name: Sync workspace dependencies
+      - name: Install dependencies
         run: uv sync --frozen --all-packages
 
-      - name: Ruff formatting check
+      - name: Format
         run: uv run ruff format --check .
 
-      - name: Ruff lint
+      - name: Lint
         run: uv run ruff check .
 
-      - name: Strict static type checking
+      - name: Type check
         run: uv run mypy
 
-      - name: Hexagonal architecture boundary check
+      - name: Architecture contracts
         run: uv run lint-imports
 
-      - name: Run unit and integration test suite
-        run: uv run pytest
+      - name: Create application database role
+        env:
+          PGPASSWORD: annexa
+        run: |
+          psql -h localhost -U annexa -d annexa_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE EXTENSION IF NOT EXISTS vector;
+          CREATE ROLE annexa_app LOGIN PASSWORD 'annexa_app' NOSUPERUSER NOBYPASSRLS;
+          GRANT USAGE ON SCHEMA public TO annexa_app;
+          SQL
 
-      - name: Run golden classification eval regression gate
-        run: uv run python -m annexa.evals.runner
+      - name: Migrations apply, roll back and match the models
+        run: |
+          uv run alembic upgrade head
+          uv run alembic downgrade base
+          uv run alembic upgrade head
+          uv run alembic check
 
-  container-build:
+      - name: Tests
+        run: >-
+          uv run pytest
+          --cov=annexa --cov=annexa_scanner --cov=annexa_sdk
+          --cov-report=term-missing:skip-covered --cov-report=xml --cov-fail-under=75
+
+      - name: Classification eval gate
+        run: uv run annexa-admin eval
+
+      - name: Dependency audit
+        run: uv export --frozen --no-hashes --no-dev --all-packages --no-emit-workspace -o requirements.txt && uvx pip-audit -r requirements.txt --strict
+
+  image:
     runs-on: ubuntu-latest
-    needs: quality-and-evals
+    needs: quality
+    timeout-minutes: 20
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Build production Docker image
-        run: docker build -f deploy/docker/Dockerfile -t annexa:ci .
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Build production image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          push: false
+          load: true
+          tags: annexa:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test the image
+        run: |
+          docker run --rm annexa:ci annexa-admin --help
+          docker run --rm annexa:ci annexa-scan --help
+          docker run --rm -e ENVIRONMENT=production annexa:ci python -c "import annexa.entrypoints.api" && exit 1 || echo "production refuses to start without secrets"
