@@ -5,6 +5,5 @@ from annexa.shared.application.uow import UnitOfWork
 
 
 class EvidenceUnitOfWork(UnitOfWork, Protocol):
-
     @property
     def evidence(self) -> EvidenceRepository: ...
