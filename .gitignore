@@ -31,3 +31,5 @@ htmlcov/
 # Keep the env template
 !.env.example
 skills/
+
+.DS_Store
