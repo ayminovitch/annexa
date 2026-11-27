@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Annexa — EU AI Act Compliance Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen p-8">
+  <div class="max-w-5xl mx-auto space-y-8">
+    <header class="flex items-center justify-between border-b border-slate-800 pb-4">
+      <div>
+        <h1 class="text-2xl font-bold text-cyan-400">Annexa Compliance Control</h1>
+        <p class="text-sm text-slate-400">
+          Demo Org: NordHR GmbH · Rulepack v{{ rulepack_version }}
+        </p>
+      </div>
+      <span class="px-3 py-1 text-xs rounded-full bg-emerald-900/60 text-emerald-300 border border-emerald-700">
+        Ledger Verified · Merkle Root Active
+      </span>
+    </header>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-6">
+      <h2 class="text-lg font-semibold mb-4">AI System Inventory</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-2">System</th>
+              <th class="py-2">Role</th>
+              <th class="py-2">Risk Tier</th>
+              <th class="py-2">State</th>
+              <th class="py-2">Freshness</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800">
+            {% for sys in systems %}
+            <tr>
+              <td class="py-3 font-medium">{{ sys.name }}</td>
+              <td class="py-3 text-slate-300">{{ sys.role }}</td>
+              <td class="py-3">
+                <span class="px-2 py-0.5 rounded text-xs bg-slate-800 text-cyan-300">
+                  {{ sys.risk_tier }}
+                </span>
+              </td>
+              <td class="py-3">
+                {% if sys.state == "stale" %}
+                <span class="px-2 py-0.5 rounded text-xs bg-amber-900/70 text-amber-300">
+                  STALE (PR Drift)
+                </span>
+                {% else %}
+                <span class="px-2 py-0.5 rounded text-xs bg-emerald-900/70 text-emerald-300">
+                  {{ sys.state }}
+                </span>
+                {% endif %}
+              </td>
+              <td class="py-3 text-slate-300">{{ sys.freshness }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-6">
+      <h2 class="text-lg font-semibold mb-2">Interactive AI Act Classifier (HTMX)</h2>
+      <p class="text-xs text-slate-400 mb-4">
+        Decision support only; not legal advice. Powered by LangGraph + YAML Rulepack.
+      </p>
+      <form hx-post="/dashboard/classify" hx-target="#classify-result" hx-swap="innerHTML" class="space-y-3">
+        <textarea
+          name="description"
+          rows="2"
+          required
+          placeholder="Describe an AI system (e.g. Automated CV ranking tool)..."
+          class="w-full rounded-lg bg-slate-950 border border-slate-700 p-3 text-sm"
+        ></textarea>
+        <button
+          type="submit"
+          class="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-sm"
+        >
+          Screen & Compute Obligations
+        </button>
+      </form>
+      <div id="classify-result" class="mt-4"></div>
+    </section>
+  </div>
+</body>
+</html>

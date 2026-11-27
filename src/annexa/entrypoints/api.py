@@ -3,12 +3,18 @@ import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, Request, Response, status
-from fastapi.responses import StreamingResponse
+from fastapi import Depends, FastAPI, Form, Header, Request, Response, status
+from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.templating import Jinja2Templates
+from langchain_core.runnables.config import RunnableConfig
+from langgraph.checkpoint.memory import MemorySaver
 from pydantic import BaseModel, Field
 
+from annexa.assessment.application.workflow import build_assessment_graph
+from annexa.assessment.domain.state import AssessmentState
 from annexa.config.settings import settings
 from annexa.drift.application.service import (
     AnalyzePrDriftCommand,
@@ -28,9 +34,17 @@ from annexa.evidence.application.service import (
     IngestEvidenceCommand,
 )
 from annexa.identity.domain.entities import User
+from annexa.inventory.domain.value_objects import ProviderRole, RiskTier
+from annexa.rules.application.engine import evaluate_obligations, load_rulepack
 from annexa.shared.domain.exceptions import DomainError
 from annexa.shared.domain.ids import SystemId, TenantId
 from annexa.shared.infrastructure.logging import setup_logging
+
+TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
+RULEPACK_PATH = (
+    Path(__file__).resolve().parents[3] / "rulepacks" / "ai_act_omnibus_2026.yaml"
+)
+templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
 
 @asynccontextmanager
@@ -58,6 +72,84 @@ class HealthResponse(BaseModel):
 def health_check(container: Container = Depends(get_container)) -> HealthResponse:
     now = container.clock.now()
     return HealthResponse(status="ok", timestamp=now)
+
+
+@app.get("/dashboard", response_class=HTMLResponse, tags=["Dashboard"])
+def dashboard_page(request: Request) -> HTMLResponse:
+    rulepack = load_rulepack(RULEPACK_PATH)
+    demo_systems = [
+        {
+            "name": "Candidate Screener",
+            "role": "provider",
+            "risk_tier": "high_risk",
+            "state": "stale",
+            "freshness": "0.50",
+        },
+        {
+            "name": "HR Policy Chatbot",
+            "role": "deployer",
+            "risk_tier": "transparency_risk",
+            "state": "approved",
+            "freshness": "0.93",
+        },
+        {
+            "name": "Salary Fairness Analyzer",
+            "role": "provider",
+            "risk_tier": "high_risk",
+            "state": "approved",
+            "freshness": "0.90",
+        },
+        {
+            "name": "Internal Email Summarizer",
+            "role": "deployer",
+            "risk_tier": "minimal_risk",
+            "state": "approved",
+            "freshness": "1.00",
+        },
+    ]
+    return templates.TemplateResponse(
+        request=request,
+        name="dashboard.html",
+        context={
+            "rulepack_version": rulepack.version,
+            "systems": demo_systems,
+        },
+    )
+
+
+@app.post("/dashboard/classify", response_class=HTMLResponse, tags=["Dashboard"])
+def dashboard_classify(
+    request: Request,
+    description: str = Form(..., min_length=3),
+) -> HTMLResponse:
+    graph = build_assessment_graph().compile(
+        checkpointer=MemorySaver(), interrupt_before=["human_review"]
+    )
+    thread: RunnableConfig = {"configurable": {"thread_id": "dashboard-preview"}}
+    initial: AssessmentState = {
+        "system_id": "dashboard-preview",
+        "description": description,
+    }
+    for _event in graph.stream(initial, thread):
+        pass
+
+    state = graph.get_state(thread)
+    risk_tier = RiskTier(state.values.get("risk_tier", RiskTier.MINIMAL_RISK))
+    role = ProviderRole(state.values.get("role", ProviderRole.DEPLOYER))
+    rulepack = load_rulepack(RULEPACK_PATH)
+    obligations = evaluate_obligations(role, risk_tier, rulepack)
+
+    return templates.TemplateResponse(
+        request=request,
+        name="classify_result.html",
+        context={
+            "description": description,
+            "risk_tier": risk_tier.value,
+            "role": role.value,
+            "justification": state.values.get("justification", ""),
+            "obligations": obligations,
+        },
+    )
 
 
 class AskRequest(BaseModel):

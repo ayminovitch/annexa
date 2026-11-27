@@ -1,0 +1,18 @@
+<div class="rounded-lg border border-slate-700 bg-slate-950 p-4 text-sm space-y-2">
+  <div class="flex items-center justify-between">
+    <span class="font-semibold text-cyan-300">Predicted Tier: {{ risk_tier }}</span>
+    <span class="text-xs text-slate-400">Role: {{ role }}</span>
+  </div>
+  <p class="text-slate-300">{{ justification }}</p>
+  <p class="text-xs text-slate-400">Query: {{ description }}</p>
+  {% if obligations %}
+  <div class="pt-2 border-t border-slate-800">
+    <p class="font-medium text-xs text-slate-300 mb-1">Deterministic Obligations:</p>
+    <ul class="list-disc list-inside text-xs text-slate-400">
+      {% for ob in obligations %}
+      <li>{{ ob.id }} — {{ ob.title }} ({{ ob.article }}, due {{ ob.deadline }})</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+</div>
