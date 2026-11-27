@@ -11,6 +11,9 @@ class Settings(BaseSettings):
 
     gemini_api_key: str = "dummy_local_key"
 
+    github_webhook_secret: str = "dev_github_webhook_secret"
+    max_webhook_bytes: int = 1_048_576  # 1 MiB request size limit
+
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", extra="ignore"
     )

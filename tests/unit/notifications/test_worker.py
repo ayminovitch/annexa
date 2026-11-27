@@ -79,4 +79,3 @@ def test_worker_process_shutdown_clears_runtime() -> None:
     assert _runtime.loop is None
     assert _runtime.engine is None
     assert _runtime.session_factory is None
-    

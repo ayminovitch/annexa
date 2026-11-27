@@ -1,13 +1,25 @@
+import json
 import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, Response, status
+from fastapi import Depends, FastAPI, Header, Request, Response, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from annexa.config.settings import settings
+from annexa.drift.application.service import (
+    AnalyzePrDriftCommand,
+    DriftImpactService,
+)
+from annexa.drift.domain.bom import BomSnapshot
+from annexa.drift.infrastructure.github import (
+    InvalidWebhookSignatureError,
+    PayloadTooLargeError,
+    verify_github_signature,
+)
 from annexa.entrypoints.dependencies import get_current_user
 from annexa.entrypoints.di import Container, get_container
 from annexa.entrypoints.exception_handlers import domain_error_handler
@@ -17,7 +29,7 @@ from annexa.evidence.application.service import (
 )
 from annexa.identity.domain.entities import User
 from annexa.shared.domain.exceptions import DomainError
-from annexa.shared.domain.ids import SystemId
+from annexa.shared.domain.ids import SystemId, TenantId
 from annexa.shared.infrastructure.logging import setup_logging
 
 
@@ -160,4 +172,71 @@ async def verify_system_ledger(
         merkle_root=result.merkle_root,
         broken_at_sequence=result.broken_at_sequence,
         reason=result.reason,
+    )
+
+
+class GitHubDriftPayload(BaseModel):
+    tenant_id: uuid.UUID
+    system_id: uuid.UUID
+    repository: str
+    pr_number: int = Field(ge=1)
+    head_sha: str = Field(min_length=7)
+    ai_bom: dict[str, Any]
+
+
+class GitHubWebhookResponse(BaseModel):
+    has_drift: bool
+    marked_stale: bool
+    added_count: int
+    removed_count: int
+    changed_count: int
+    comment_body: str
+
+
+@app.post(
+    "/webhooks/github",
+    response_model=GitHubWebhookResponse,
+    status_code=status.HTTP_200_OK,
+    tags=["Drift"],
+)
+async def github_webhook(
+    request: Request,
+    x_hub_signature_256: str | None = Header(default=None, alias="X-Hub-Signature-256"),
+    container: Container = Depends(get_container),
+) -> GitHubWebhookResponse:
+    raw_body = await request.body()
+    if len(raw_body) > settings.max_webhook_bytes:
+        raise PayloadTooLargeError(settings.max_webhook_bytes)
+
+    if not verify_github_signature(
+        raw_body, x_hub_signature_256, settings.github_webhook_secret
+    ):
+        raise InvalidWebhookSignatureError()
+
+    parsed = GitHubDriftPayload.model_validate(json.loads(raw_body))
+    service = DriftImpactService(
+        baselines=container.drift_baselines,
+        systems=container.drift_systems,
+        reporter=container.github_reporter,
+        alerts=container.drift_alerts,
+        clock=container.clock,
+    )
+    result = await service.analyze_pr(
+        AnalyzePrDriftCommand(
+            tenant_id=TenantId(parsed.tenant_id),
+            system_id=SystemId(parsed.system_id),
+            repo=parsed.repository,
+            pr_number=parsed.pr_number,
+            head_sha=parsed.head_sha,
+            candidate_bom=BomSnapshot.from_cyclonedx(parsed.ai_bom),
+        )
+    )
+
+    return GitHubWebhookResponse(
+        has_drift=result.has_drift,
+        marked_stale=result.marked_stale,
+        added_count=result.added_count,
+        removed_count=result.removed_count,
+        changed_count=result.changed_count,
+        comment_body=result.comment_body,
     )
