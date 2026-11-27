@@ -5,6 +5,7 @@ from collections.abc import Awaitable, Callable
 import asyncpg
 from httpx import AsyncClient
 
+from annexa.entrypoints.di import Container
 from annexa.identity.domain.entities import Role
 from tests.integration.conftest import APP_URL, Org
 
@@ -187,3 +188,21 @@ async def test_concurrent_assessment_requests_only_one_wins(
         )
     )
     assert sorted(r.status_code for r in results).count(201) == 1
+
+
+async def test_four_eyes_rule_blocks_self_approval(
+    client: AsyncClient,
+    container: Container,
+    make_org: Callable[[str], Awaitable[Org]],
+    make_user: Callable[[Org, Role], Awaitable[dict[str, str]]],
+) -> None:
+    container.register._four_eyes = True
+    org = await make_org("Acme")
+    officer = await make_user(org, Role.COMPLIANCE_OFFICER)
+    system = await create_system(client, officer)
+    assessment = (await client.post(f"/systems/{system['id']}/assessments", headers=officer)).json()
+    url = f"/systems/{system['id']}/assessments/{assessment['id']}/decision"
+    own = await client.post(url, json={"approve": True, "note": "mine"}, headers=officer)
+    assert own.status_code == 403
+    other = await client.post(url, json={"approve": True, "note": "ok"}, headers=org.owner_headers)
+    assert other.status_code == 200

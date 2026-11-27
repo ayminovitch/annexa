@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     openai_embedding_model: str = "text-embedding-3-small"
 
     screening_mode: Literal["auto", "keyword", "llm"] = "auto"
+    require_four_eyes_approval: bool = False
     rag_top_k: int = Field(default=6, ge=1, le=20)
     regulation_version: str = "2024/1689"
 

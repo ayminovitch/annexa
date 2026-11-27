@@ -127,6 +127,7 @@ class Container:
             self.clock,
             self.classifier,
             self.rulepack.version,
+            require_four_eyes=self.settings.require_four_eyes_approval,
         )
         self.evidence = EvidenceLedgerService(self.scoped, self.clock)
         self.documents = DocumentService(self.scoped, self.rulepack, self.clock)
