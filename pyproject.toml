@@ -89,9 +89,9 @@ layers = [
     "annexa.identity.infrastructure | annexa.regulation.infrastructure",
     "annexa.shared.infrastructure",
     "annexa.config",
-    "annexa.identity.application | annexa.regulation.application | annexa.rules.application | annexa.assessment.application",
+    "annexa.identity.application | annexa.regulation.application | annexa.rules.application | annexa.assessment.application | annexa.evidence.application",
     "annexa.shared.application",
     "annexa.rules.domain | annexa.assessment.domain",
-    "annexa.identity.domain | annexa.inventory.domain | annexa.regulation.domain",
+    "annexa.identity.domain | annexa.inventory.domain | annexa.regulation.domain | annexa.evidence.domain",
     "annexa.shared.domain",
 ]
