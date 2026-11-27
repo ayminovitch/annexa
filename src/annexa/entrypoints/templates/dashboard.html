@@ -1,90 +1,151 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Annexa — EU AI Act Compliance Dashboard</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Register of AI systems · {{ org_name }} · Annexa</title>
+  <link rel="preload" href="{{ url_for('static', path='fonts/familjen-grotesk-latin-500-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', path='dashboard.css') }}">
+  <script src="{{ url_for('static', path='vendor/htmx-2.0.4.min.js') }}" defer></script>
+  <script src="{{ url_for('static', path='dashboard.js') }}" defer></script>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen p-8">
-  <div class="max-w-5xl mx-auto space-y-8">
-    <header class="flex items-center justify-between border-b border-slate-800 pb-4">
-      <div>
-        <h1 class="text-2xl font-bold text-cyan-400">Annexa Compliance Control</h1>
-        <p class="text-sm text-slate-400">
-          Demo Org: NordHR GmbH · Rulepack v{{ rulepack_version }}
-        </p>
-      </div>
-      <span class="px-3 py-1 text-xs rounded-full bg-emerald-900/60 text-emerald-300 border border-emerald-700">
-        Ledger Verified · Merkle Root Active
-      </span>
-    </header>
+<body>
+<div class="page">
 
-    <section class="bg-slate-900 border border-slate-800 rounded-xl p-6">
-      <h2 class="text-lg font-semibold mb-4">AI System Inventory</h2>
-      <div class="overflow-x-auto">
-        <table class="w-full text-left text-sm">
-          <thead class="text-slate-400 border-b border-slate-800">
-            <tr>
-              <th class="py-2">System</th>
-              <th class="py-2">Role</th>
-              <th class="py-2">Risk Tier</th>
-              <th class="py-2">State</th>
-              <th class="py-2">Freshness</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-800">
-            {% for sys in systems %}
-            <tr>
-              <td class="py-3 font-medium">{{ sys.name }}</td>
-              <td class="py-3 text-slate-300">{{ sys.role }}</td>
-              <td class="py-3">
-                <span class="px-2 py-0.5 rounded text-xs bg-slate-800 text-cyan-300">
-                  {{ sys.risk_tier }}
-                </span>
-              </td>
-              <td class="py-3">
-                {% if sys.state == "stale" %}
-                <span class="px-2 py-0.5 rounded text-xs bg-amber-900/70 text-amber-300">
-                  STALE (PR Drift)
-                </span>
-                {% else %}
-                <span class="px-2 py-0.5 rounded text-xs bg-emerald-900/70 text-emerald-300">
-                  {{ sys.state }}
-                </span>
-                {% endif %}
-              </td>
-              <td class="py-3 text-slate-300">{{ sys.freshness }}</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </section>
+  <header class="masthead">
+    <p class="wordmark">Annexa<span>Register of AI systems</span></p>
+    <dl>
+      <div><dt>Organisation</dt><dd>{{ org_name }}</dd></div>
+      <div><dt>Rule pack</dt><dd>{{ rulepack_version }}</dd></div>
+    </dl>
+  </header>
+  <p class="demo-note">
+    The four systems below are sample entries for a demo organisation. Their
+    obligations and deadlines are computed live from the rule pack; the screener
+    at the bottom runs the real assessment workflow.
+  </p>
 
-    <section class="bg-slate-900 border border-slate-800 rounded-xl p-6">
-      <h2 class="text-lg font-semibold mb-2">Interactive AI Act Classifier (HTMX)</h2>
-      <p class="text-xs text-slate-400 mb-4">
-        Decision support only; not legal advice. Powered by LangGraph + YAML Rulepack.
-      </p>
-      <form hx-post="/dashboard/classify" hx-target="#classify-result" hx-swap="innerHTML" class="space-y-3">
-        <textarea
-          name="description"
-          rows="2"
-          required
-          placeholder="Describe an AI system (e.g. Automated CV ranking tool)..."
-          class="w-full rounded-lg bg-slate-950 border border-slate-700 p-3 text-sm"
-        ></textarea>
-        <button
-          type="submit"
-          class="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-sm"
-        >
-          Screen & Compute Obligations
-        </button>
-      </form>
-      <div id="classify-result" class="mt-4"></div>
-    </section>
+  <section class="hero" aria-labelledby="hero-title">
+    {% if next_deadline %}
+    <h1 id="hero-title">Next deadline: <span class="nowrap">{{ next_deadline.deadline }}.</span></h1>
+    <p>
+      <strong>{{ next_deadline.title }}</strong> ({{ next_deadline.article }}) is due
+      {{ next_deadline.distance }}.
+      {% if needs_review %}
+      {{ needs_review }} {{ "system needs" if needs_review == 1 else "systems need" }}
+      re-review because {{ "its" if needs_review == 1 else "their" }} AI components changed.
+      {% endif %}
+    </p>
+    {% else %}
+    <h1 id="hero-title">No upcoming deadlines in this rule pack.</h1>
+    {% endif %}
+  </section>
+
+  <div class="ruler-scroll" role="region" aria-label="AI Act deadline timeline, August 2024 to December 2028" tabindex="0">
+    <div class="ruler">
+      <div class="ruler-axis"></div>
+      {% for year, pos in years %}
+      <span class="ruler-year" style="left: {{ pos }}%">{{ year }}</span>
+      {% endfor %}
+
+      {% for m in milestones %}
+      <div class="milestone{% if m.past %} past{% endif %}{% if m.pos > 60 %} flip{% endif %}{% if loop.index is even %} lift{% endif %}" style="left: {{ m.pos }}%">
+        <time>{{ m.day }}</time>
+        {{ m.label }}<br><span class="muted">{{ m.article }}</span>
+      </div>
+      {% endfor %}
+
+      {% for pos, group in systems | selectattr("ruler_pos") | groupby("ruler_pos") %}
+      <div class="pins{% if pos > 60 %} flip{% endif %}" style="left: {{ pos }}%">
+        <ul>
+          {% for s in group %}
+          <li><span class="swatch" data-tier="{{ s.tier }}" aria-hidden="true"></span>{{ s.name }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
+
+      <div class="today" id="ruler-today" style="left: {{ today_pos }}%"><span>Today, {{ today_label }}</span></div>
+    </div>
   </div>
+
+  <section aria-labelledby="register-title">
+    <div class="section-head">
+      <h2 id="register-title">Systems in the register</h2>
+      <p>Each entry's next obligation comes from its role and risk tier. Freshness drops as runtime evidence ages.</p>
+    </div>
+    <div class="register-scroll">
+      <table class="register">
+        <thead>
+          <tr>
+            <th scope="col">Entry</th>
+            <th scope="col">System</th>
+            <th scope="col">Your role</th>
+            <th scope="col">Risk tier</th>
+            <th scope="col">Status</th>
+            <th scope="col">Evidence freshness</th>
+            <th scope="col">Next obligation</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in systems %}
+          <tr>
+            <td class="entry">{{ s.entry_no }}</td>
+            <td class="name">{{ s.name }}</td>
+            <td data-label="Your role"><div class="cell">{{ s.role_label }}</div></td>
+            <td data-label="Risk tier"><div class="cell"><span class="tier-cell"><span class="swatch" data-tier="{{ s.tier }}" aria-hidden="true"></span>{{ s.tier_label }}</span></div></td>
+            <td data-label="Status"><div class="cell">
+              {% if s.state == "stale" %}
+              <span class="state-stale">{{ s.state_label }}</span>
+              <span class="state-note">AI components changed in a pull request after approval.</span>
+              {% else %}
+              {{ s.state_label }}
+              {% endif %}
+            </div></td>
+            <td data-label="Evidence freshness"><div class="cell">
+              <span class="meter{% if s.freshness_pct < 60 %} low{% endif %}">
+                <span class="meter-bar" aria-hidden="true"><i style="--pct: {{ s.freshness_pct }}%"></i></span>
+                {{ s.freshness_pct }}%
+              </span>
+            </div></td>
+            <td class="due" data-label="Next obligation"><div class="cell">
+              {% if s.next_obligation %}
+              <time datetime="{{ s.next_obligation.deadline_iso }}">{{ s.next_obligation.deadline }}</time>
+              {{ s.next_obligation.title }}
+              <small>{{ s.next_obligation.article }}, {{ s.next_obligation.distance }}</small>
+              {% else %}
+              <span class="muted">None in rule pack {{ rulepack_version }}</span>
+              {% endif %}
+            </div></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="screener-title">
+    <div class="section-head">
+      <h2 id="screener-title">Screen a new use case</h2>
+      <p>Describe what the system does and who it affects. You'll get a provisional risk tier and the obligations that follow from it.</p>
+    </div>
+    <div class="screener">
+      <form hx-post="/dashboard/classify" hx-target="#screen-result" hx-swap="innerHTML">
+        <label for="description">What does the AI system do?</label>
+        <p class="hint">For example: ranks job applicants by their CV before a recruiter sees them.</p>
+        <textarea id="description" name="description" required minlength="3" maxlength="2000"></textarea>
+        <button class="button" type="submit"><span class="idle">Screen use case</span><span class="busy">Screening…</span></button>
+      </form>
+      <div id="screen-result" aria-live="polite">
+        <div class="result-empty">The provisional tier and its obligations will appear here.</div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="colophon">
+    Annexa is decision support for engineering teams, not legal advice. Rule packs
+    must be reviewed by qualified counsel before you rely on them.
+  </footer>
+</div>
 </body>
 </html>

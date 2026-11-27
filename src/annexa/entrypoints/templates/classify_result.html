@@ -1,18 +1,21 @@
-<div class="rounded-lg border border-slate-700 bg-slate-950 p-4 text-sm space-y-2">
-  <div class="flex items-center justify-between">
-    <span class="font-semibold text-cyan-300">Predicted Tier: {{ risk_tier }}</span>
-    <span class="text-xs text-slate-400">Role: {{ role }}</span>
-  </div>
-  <p class="text-slate-300">{{ justification }}</p>
-  <p class="text-xs text-slate-400">Query: {{ description }}</p>
+<article class="result" data-tier="{{ risk_tier }}">
+  <h3><span class="swatch" data-tier="{{ risk_tier }}" aria-hidden="true"></span>{{ tier_label }}</h3>
+  <p class="why">{{ justification }} Assumed role: {{ role_label | lower }}.</p>
+  <blockquote>{{ description }}</blockquote>
+
   {% if obligations %}
-  <div class="pt-2 border-t border-slate-800">
-    <p class="font-medium text-xs text-slate-300 mb-1">Deterministic Obligations:</p>
-    <ul class="list-disc list-inside text-xs text-slate-400">
-      {% for ob in obligations %}
-      <li>{{ ob.id }} — {{ ob.title }} ({{ ob.article }}, due {{ ob.deadline }})</li>
-      {% endfor %}
-    </ul>
-  </div>
+  <h4>Obligations from rule pack {{ rulepack_version }}</h4>
+  <ul class="obligations">
+    {% for ob in obligations %}
+    <li>
+      <span><span class="title">{{ ob.title }}</span><br><span class="muted">{{ ob.id }}, {{ ob.article }}</span></span>
+      <span class="when"><time datetime="{{ ob.deadline_iso }}">{{ ob.deadline }}</time><br><span class="muted">{{ ob.distance }}</span></span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <h4>No obligations in rule pack {{ rulepack_version }} for this tier and role.</h4>
   {% endif %}
-</div>
+
+  <p class="caveat">This is a keyword screening, not a decision. A compliance officer has to confirm the tier before it goes into the register.</p>
+</article>

@@ -3,11 +3,13 @@ import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, Form, Header, Request, Response, status
 from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from langchain_core.runnables.config import RunnableConfig
 from langgraph.checkpoint.memory import MemorySaver
@@ -26,6 +28,7 @@ from annexa.drift.infrastructure.github import (
     PayloadTooLargeError,
     verify_github_signature,
 )
+from annexa.entrypoints import dashboard_view
 from annexa.entrypoints.dependencies import get_current_user
 from annexa.entrypoints.di import Container, get_container
 from annexa.entrypoints.exception_handlers import domain_error_handler
@@ -36,11 +39,13 @@ from annexa.evidence.application.service import (
 from annexa.identity.domain.entities import User
 from annexa.inventory.domain.value_objects import ProviderRole, RiskTier
 from annexa.rules.application.engine import evaluate_obligations, load_rulepack
+from annexa.rules.domain.models import RulePack
 from annexa.shared.domain.exceptions import DomainError
 from annexa.shared.domain.ids import SystemId, TenantId
 from annexa.shared.infrastructure.logging import setup_logging
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 RULEPACK_PATH = (
     Path(__file__).resolve().parents[3] / "rulepacks" / "ai_act_omnibus_2026.yaml"
 )
@@ -61,6 +66,7 @@ app = FastAPI(
 )
 
 app.add_exception_handler(DomainError, domain_error_handler)
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
 class HealthResponse(BaseModel):
@@ -74,45 +80,33 @@ def health_check(container: Container = Depends(get_container)) -> HealthRespons
     return HealthResponse(status="ok", timestamp=now)
 
 
+@lru_cache(maxsize=1)
+def _dashboard_rulepack() -> RulePack:
+    return load_rulepack(RULEPACK_PATH)
+
+
 @app.get("/dashboard", response_class=HTMLResponse, tags=["Dashboard"])
-def dashboard_page(request: Request) -> HTMLResponse:
-    rulepack = load_rulepack(RULEPACK_PATH)
-    demo_systems = [
-        {
-            "name": "Candidate Screener",
-            "role": "provider",
-            "risk_tier": "high_risk",
-            "state": "stale",
-            "freshness": "0.50",
-        },
-        {
-            "name": "HR Policy Chatbot",
-            "role": "deployer",
-            "risk_tier": "transparency_risk",
-            "state": "approved",
-            "freshness": "0.93",
-        },
-        {
-            "name": "Salary Fairness Analyzer",
-            "role": "provider",
-            "risk_tier": "high_risk",
-            "state": "approved",
-            "freshness": "0.90",
-        },
-        {
-            "name": "Internal Email Summarizer",
-            "role": "deployer",
-            "risk_tier": "minimal_risk",
-            "state": "approved",
-            "freshness": "1.00",
-        },
-    ]
+def dashboard_page(
+    request: Request, container: Container = Depends(get_container)
+) -> HTMLResponse:
+    rulepack = _dashboard_rulepack()
+    today = container.clock.now().date()
+    rows = dashboard_view.build_system_rows(
+        dashboard_view.DEMO_SYSTEMS, rulepack, today
+    )
     return templates.TemplateResponse(
         request=request,
         name="dashboard.html",
         context={
+            "org_name": "NordHR GmbH",
             "rulepack_version": rulepack.version,
-            "systems": demo_systems,
+            "today_label": dashboard_view.format_day(today),
+            "today_pos": dashboard_view.ruler_position(today),
+            "systems": rows,
+            "milestones": dashboard_view.build_milestones(rulepack, today),
+            "years": dashboard_view.ruler_years(),
+            "next_deadline": dashboard_view.soonest_upcoming(rows),
+            "needs_review": sum(1 for r in rows if r.state == "stale"),
         },
     )
 
@@ -120,7 +114,8 @@ def dashboard_page(request: Request) -> HTMLResponse:
 @app.post("/dashboard/classify", response_class=HTMLResponse, tags=["Dashboard"])
 def dashboard_classify(
     request: Request,
-    description: str = Form(..., min_length=3),
+    description: str = Form(..., min_length=3, max_length=2000),
+    container: Container = Depends(get_container),
 ) -> HTMLResponse:
     graph = build_assessment_graph().compile(
         checkpointer=MemorySaver(), interrupt_before=["human_review"]
@@ -136,8 +131,9 @@ def dashboard_classify(
     state = graph.get_state(thread)
     risk_tier = RiskTier(state.values.get("risk_tier", RiskTier.MINIMAL_RISK))
     role = ProviderRole(state.values.get("role", ProviderRole.DEPLOYER))
-    rulepack = load_rulepack(RULEPACK_PATH)
+    rulepack = _dashboard_rulepack()
     obligations = evaluate_obligations(role, risk_tier, rulepack)
+    today = container.clock.now().date()
 
     return templates.TemplateResponse(
         request=request,
@@ -145,9 +141,11 @@ def dashboard_classify(
         context={
             "description": description,
             "risk_tier": risk_tier.value,
-            "role": role.value,
+            "tier_label": dashboard_view.TIER_LABELS[risk_tier],
+            "role_label": dashboard_view.ROLE_LABELS[role],
             "justification": state.values.get("justification", ""),
-            "obligations": obligations,
+            "obligations": dashboard_view.obligation_rows(obligations, today),
+            "rulepack_version": rulepack.version,
         },
     )
 
