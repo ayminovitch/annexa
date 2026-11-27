@@ -5,6 +5,7 @@ from alembic import context
 from sqlalchemy import pool, text
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
+import annexa.evidence.infrastructure.orm  # noqa: F401
 import annexa.identity.infrastructure.orm  # noqa: F401
 import annexa.regulation.infrastructure.orm  # noqa: F401
 from annexa.config.settings import settings
@@ -18,7 +19,7 @@ if config.config_file_name is not None:
 target_metadata = Base.metadata
 
 
-def do_run_migrations(connection) -> None:
+def do_run_migrations(connection) -> None:  # type: ignore[no-untyped-def]
     context.configure(connection=connection, target_metadata=target_metadata)
     with context.begin_transaction():
         context.run_migrations()

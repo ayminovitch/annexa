@@ -86,7 +86,7 @@ name = "Hexagonal Architecture with Shared Kernel"
 type = "layers"
 layers = [
     "annexa.entrypoints",
-    "annexa.identity.infrastructure | annexa.regulation.infrastructure",
+    "annexa.identity.infrastructure | annexa.regulation.infrastructure | annexa.evidence.infrastructure",
     "annexa.shared.infrastructure",
     "annexa.config",
     "annexa.identity.application | annexa.regulation.application | annexa.rules.application | annexa.assessment.application | annexa.evidence.application",

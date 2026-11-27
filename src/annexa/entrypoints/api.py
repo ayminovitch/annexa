@@ -1,16 +1,23 @@
+import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import datetime
+from typing import Any
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Header, Response, status
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from annexa.entrypoints.dependencies import get_current_user
 from annexa.entrypoints.di import Container, get_container
 from annexa.entrypoints.exception_handlers import domain_error_handler
+from annexa.evidence.application.service import (
+    EvidenceLedgerService,
+    IngestEvidenceCommand,
+)
 from annexa.identity.domain.entities import User
 from annexa.shared.domain.exceptions import DomainError
+from annexa.shared.domain.ids import SystemId
 from annexa.shared.infrastructure.logging import setup_logging
 
 
@@ -59,3 +66,98 @@ async def ask_the_act(
         yield "data: [DONE]\n\n"
 
     return StreamingResponse(sse_generator(), media_type="text/event-stream")
+
+
+class IngestEvidenceRequest(BaseModel):
+    system_id: uuid.UUID
+    model: str = Field(min_length=1, max_length=100)
+    model_version: str = Field(min_length=1, max_length=100)
+    latency_ms: int = Field(ge=0)
+    tokens_used: int = Field(ge=0)
+    decision_outcome: str = Field(min_length=1, max_length=100)
+    human_override: bool = False
+    payload: dict[str, Any] = Field(default_factory=dict)
+
+
+class IngestEvidenceResponse(BaseModel):
+    id: uuid.UUID
+    system_id: uuid.UUID
+    sequence_no: int
+    entry_hash: str
+    prev_hash: str
+    deduplicated: bool
+
+
+class VerifyLedgerResponse(BaseModel):
+    valid: bool
+    entry_count: int
+    merkle_root: str
+    broken_at_sequence: int | None
+    reason: str | None
+
+
+@app.post(
+    "/evidence",
+    response_model=IngestEvidenceResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Evidence"],
+)
+async def ingest_evidence(
+    request: IngestEvidenceRequest,
+    response: Response,
+    idempotency_key: str = Header(..., alias="Idempotency-Key", min_length=1),
+    container: Container = Depends(get_container),
+    user: User = Depends(get_current_user),
+) -> IngestEvidenceResponse:
+    cmd = IngestEvidenceCommand(
+        tenant_id=user.tenant_id,
+        system_id=SystemId(request.system_id),
+        idempotency_key=idempotency_key,
+        model=request.model,
+        model_version=request.model_version,
+        latency_ms=request.latency_ms,
+        tokens_used=request.tokens_used,
+        decision_outcome=request.decision_outcome,
+        human_override=request.human_override,
+        payload=request.payload,
+    )
+
+    async with container.evidence_uow_factory() as uow:
+        service = EvidenceLedgerService(repo=uow.evidence, clock=container.clock)
+        result = await service.ingest(cmd)
+        await uow.commit()
+
+    if result.deduplicated:
+        response.status_code = status.HTTP_200_OK
+
+    return IngestEvidenceResponse(
+        id=result.entry.id,
+        system_id=result.entry.system_id,
+        sequence_no=result.entry.sequence_no,
+        entry_hash=result.entry.entry_hash,
+        prev_hash=result.entry.prev_hash,
+        deduplicated=result.deduplicated,
+    )
+
+
+@app.get(
+    "/systems/{system_id}/ledger/verify",
+    response_model=VerifyLedgerResponse,
+    tags=["Evidence"],
+)
+async def verify_system_ledger(
+    system_id: uuid.UUID,
+    container: Container = Depends(get_container),
+    user: User = Depends(get_current_user),
+) -> VerifyLedgerResponse:
+    async with container.evidence_uow_factory() as uow:
+        service = EvidenceLedgerService(repo=uow.evidence, clock=container.clock)
+        result = await service.verify_system_ledger(user.tenant_id, SystemId(system_id))
+
+    return VerifyLedgerResponse(
+        valid=result.valid,
+        entry_count=result.entry_count,
+        merkle_root=result.merkle_root,
+        broken_at_sequence=result.broken_at_sequence,
+        reason=result.reason,
+    )
