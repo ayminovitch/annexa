@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 import annexa.evidence.infrastructure.orm  # noqa: F401
 import annexa.identity.infrastructure.orm  # noqa: F401
+import annexa.notifications.infrastructure.orm  # noqa: F401
 import annexa.regulation.infrastructure.orm  # noqa: F401
 from annexa.config.settings import settings
 from annexa.shared.infrastructure.database import Base
