@@ -1,0 +1,64 @@
+from collections.abc import AsyncGenerator, Callable
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from annexa.entrypoints.di import Container
+from annexa.entrypoints.http.errors import install_error_handlers
+from annexa.entrypoints.http.middleware import RequestContextMiddleware
+from annexa.entrypoints.http.routes import (
+    dashboard,
+    evidence,
+    health,
+    identity,
+    integrations,
+    regulation,
+    systems,
+)
+from annexa.entrypoints.paths import STATIC_DIR
+from annexa.shared.infrastructure.logging import setup_logging
+
+VERSION = "0.2.0"
+
+
+def create_app(container_factory: Callable[[], Container] = Container) -> FastAPI:
+    container = container_factory()
+    settings = container.settings
+    setup_logging(settings.log_level, json=settings.environment != "development")
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+        yield
+        await container.aclose()
+
+    app = FastAPI(
+        title="Annexa API",
+        description="EU AI Act compliance as code.",
+        version=VERSION,
+        lifespan=lifespan,
+        docs_url=None if settings.is_production else "/docs",
+        redoc_url=None,
+        openapi_url=None if settings.is_production else "/openapi.json",
+    )
+    app.state.container = container
+    install_error_handlers(app)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.trusted_hosts)
+    app.add_middleware(
+        RequestContextMiddleware,
+        max_body_bytes=settings.max_request_bytes,
+        hsts=settings.is_production,
+    )
+    for module in (
+        health,
+        identity,
+        systems,
+        evidence,
+        regulation,
+        integrations,
+        dashboard,
+    ):
+        app.include_router(module.router)
+    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+    return app

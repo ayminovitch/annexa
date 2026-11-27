@@ -2,12 +2,18 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+MAX_COMPONENTS = 5000
+
 
 @dataclass(frozen=True, kw_only=True)
 class BomComponent:
     name: str
     version: str = "unpinned"
     component_type: str = "library"
+
+    @property
+    def key(self) -> tuple[str, str]:
+        return (self.component_type, self.name.lower())
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -16,18 +22,32 @@ class BomSnapshot:
 
     @classmethod
     def from_cyclonedx(cls, data: Mapping[str, Any]) -> "BomSnapshot":
-        raw_components = data.get("components", [])
-        parsed = [
-            BomComponent(
-                name=str(item["name"]),
-                version=str(item.get("version", "unpinned")),
-                component_type=str(item.get("type", "library")),
+        raw = data.get("components", [])
+        if not isinstance(raw, list):
+            raise ValueError("components must be a list")
+        if len(raw) > MAX_COMPONENTS:
+            raise ValueError(f"at most {MAX_COMPONENTS} components are accepted")
+        unique: dict[tuple[str, str], BomComponent] = {}
+        for item in raw:
+            if not isinstance(item, Mapping) or not isinstance(item.get("name"), str):
+                continue
+            component = BomComponent(
+                name=item["name"][:200],
+                version=str(item.get("version") or "unpinned")[:100],
+                component_type=str(item.get("type") or "library")[:50],
             )
-            for item in raw_components
-            if isinstance(item, Mapping) and "name" in item
-        ]
-        parsed.sort(key=lambda c: (c.name, c.version, c.component_type))
-        return cls(components=tuple(parsed))
+            unique[component.key] = component
+        return cls(components=tuple(sorted(unique.values(), key=lambda c: c.key)))
+
+    def to_cyclonedx(self) -> dict[str, Any]:
+        return {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.6",
+            "components": [
+                {"type": c.component_type, "name": c.name, "version": c.version}
+                for c in self.components
+            ],
+        }
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -40,39 +60,51 @@ class BomDiff:
     def has_drift(self) -> bool:
         return bool(self.added or self.removed or self.changed)
 
-    def format_pr_comment(self) -> str:
+    def summary(self) -> dict[str, list[str]]:
+        return {
+            "added": [f"{c.name}@{c.version}" for c in self.added],
+            "removed": [f"{c.name}@{c.version}" for c in self.removed],
+            "changed": [f"{a.name}: {a.version} -> {b.version}" for a, b in self.changed],
+        }
+
+    def format_pr_comment(self, affected_systems: list[str]) -> str:
         if not self.has_drift:
             return (
-                "### Annexa Compliance Impact\n"
-                "No AI-BOM drift detected against the main branch baseline."
+                "### Annexa compliance impact\n"
+                "No AI component changes compared with the default branch."
             )
-
         lines = [
-            "### Annexa Compliance Impact: Drift Detected",
-            "This PR modifies AI components and may invalidate existing "
-            "EU AI Act assessments:",
+            "### Annexa compliance impact: AI components changed",
+            "Merging this pull request will send these systems back for review:"
+            if affected_systems
+            else "No registered AI system is linked to this repository yet.",
         ]
+        lines.extend(f"- {_md(name)}" for name in affected_systems)
+        lines.append("")
         for comp in self.added:
-            lines.append(f"- **Added:** `{comp.name}` (`{comp.version}`)")
+            lines.append(f"- Added `{_md(comp.name)}` {_md(comp.version)}")
         for comp in self.removed:
-            lines.append(f"- **Removed:** `{comp.name}` (`{comp.version}`)")
+            lines.append(f"- Removed `{_md(comp.name)}` {_md(comp.version)}")
         for before, after in self.changed:
             lines.append(
-                f"- **Changed:** `{before.name}` "
-                f"(`{before.version}` -> `{after.version}`)"
+                f"- Changed `{_md(before.name)}` {_md(before.version)} to {_md(after.version)}"
             )
         return "\n".join(lines)
 
 
-def diff_boms(baseline: BomSnapshot, candidate: BomSnapshot) -> BomDiff:
-    base_map = {c.name: c for c in baseline.components}
-    cand_map = {c.name: c for c in candidate.components}
+def _md(value: str) -> str:
+    return value.replace("`", "'").replace("\n", " ").replace("@", "@​")
 
-    added = tuple(cand_map[name] for name in sorted(cand_map) if name not in base_map)
-    removed = tuple(base_map[name] for name in sorted(base_map) if name not in cand_map)
-    changed = tuple(
-        (base_map[name], cand_map[name])
-        for name in sorted(base_map.keys() & cand_map.keys())
-        if base_map[name] != cand_map[name]
+
+def diff_boms(baseline: BomSnapshot, candidate: BomSnapshot) -> BomDiff:
+    base = {c.key: c for c in baseline.components}
+    cand = {c.key: c for c in candidate.components}
+    return BomDiff(
+        added=tuple(cand[k] for k in sorted(cand.keys() - base.keys())),
+        removed=tuple(base[k] for k in sorted(base.keys() - cand.keys())),
+        changed=tuple(
+            (base[k], cand[k])
+            for k in sorted(base.keys() & cand.keys())
+            if base[k].version != cand[k].version
+        ),
     )
-    return BomDiff(added=added, removed=removed, changed=changed)

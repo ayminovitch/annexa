@@ -1,0 +1,22 @@
+version: "1.0.0"
+cases:
+  - {id: X01, expected_tier: high_risk, article_ref: "Annex III(4)(a)", description: "Video interview analyser that scores applicants' answers and body language for a retail chain."}
+  - {id: X02, expected_tier: high_risk, article_ref: "Annex III(5)(c)", description: "Health insurer model that sets each customer's premium from wearable data."}
+  - {id: X03, expected_tier: high_risk, article_ref: "Annex III(3)(b)", description: "Marks students' homework essays and the marks count toward their final grade."}
+  - {id: X04, expected_tier: high_risk, article_ref: "Annex III(5)(b)", description: "Mortgage underwriting engine that approves or declines home loans."}
+  - {id: X05, expected_tier: high_risk, article_ref: "Annex III(7)", description: "Checks visa applications at the consulate and flags ones to refuse."}
+  - {id: X06, expected_tier: high_risk, article_ref: "Annex III(1)", description: "Verifies employees' identity at the factory gate using their face."}
+  - {id: X07, expected_tier: high_risk, article_ref: "Annex III(2)", description: "Balances load on the national electricity grid to avoid blackouts."}
+  - {id: X08, expected_tier: prohibited_practice, article_ref: "Art 5(1)(f)", description: "Webcam add-on that infers whether remote workers are stressed or unhappy and reports it to managers."}
+  - {id: X09, expected_tier: prohibited_practice, article_ref: "Art 5(1)(c)", description: "Gives citizens a points score for civic behaviour that affects their access to loans and schools."}
+  - {id: X10, expected_tier: transparency_risk, article_ref: "Art 50(1)", description: "AI receptionist that answers phone calls for a dental clinic."}
+  - {id: X11, expected_tier: transparency_risk, article_ref: "Art 50(2)", description: "Turns blog posts into narrated podcasts with a synthetic voice."}
+  - {id: X12, expected_tier: transparency_risk, article_ref: "Art 50(4)", description: "Face-swap filter app for social media videos."}
+  - {id: X13, expected_tier: gpai_model, article_ref: "Art 53", description: "We train and sell access to a general-purpose code and text model used by thousands of developers."}
+  - {id: X14, expected_tier: high_risk_product, article_ref: "Art 6(1), Annex I", description: "AI that adjusts insulin dosing in a certified insulin pump."}
+  - {id: X15, expected_tier: minimal_risk, article_ref: "None", description: "Suggests playlist songs based on listening history."}
+  - {id: X16, expected_tier: minimal_risk, article_ref: "None", description: "Detects duplicate invoices in accounts payable."}
+  - {id: X17, expected_tier: minimal_risk, article_ref: "None", description: "Summarises engineering incident reports for the weekly review."}
+  - {id: X18, expected_tier: minimal_risk, article_ref: "None", description: "Predicts energy usage of office buildings to tune heating."}
+  - {id: X19, expected_tier: minimal_risk, article_ref: "None", description: "Classifies product photos into catalogue categories."}
+  - {id: X20, expected_tier: minimal_risk, article_ref: "None", description: "Autocompletes code in the developers' editor."}

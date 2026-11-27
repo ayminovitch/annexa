@@ -12,6 +12,7 @@ RULER_END = date(2028, 12, 31)
 TIER_LABELS: dict[RiskTier, str] = {
     RiskTier.PROHIBITED_PRACTICE: "Prohibited practice",
     RiskTier.HIGH_RISK: "High risk",
+    RiskTier.HIGH_RISK_PRODUCT: "High risk (regulated product)",
     RiskTier.TRANSPARENCY_RISK: "Transparency risk",
     RiskTier.GPAI_MODEL: "General-purpose AI model",
     RiskTier.MINIMAL_RISK: "Minimal risk",
@@ -131,32 +132,28 @@ class Milestone:
     past: bool
 
 
-def obligation_rows(
-    obligations: Sequence[Obligation], today: date
-) -> list[ObligationRow]:
-    ordered = sorted(obligations, key=lambda o: o.deadline)
+def obligation_rows(obligations: Sequence[Obligation], today: date) -> list[ObligationRow]:
+    ordered = sorted(obligations, key=lambda o: o.applies_from)
     return [
         ObligationRow(
             id=o.id,
             title=o.title,
             article=o.article,
-            deadline=format_day(o.deadline),
-            deadline_iso=o.deadline.isoformat(),
-            distance=describe_distance(o.deadline, today),
-            overdue=o.deadline <= today,
+            deadline=format_day(o.applies_from),
+            deadline_iso=o.applies_from.isoformat(),
+            distance=describe_distance(o.applies_from, today),
+            overdue=o.applies_from <= today,
         )
         for o in ordered
     ]
 
 
-def _next_obligation(
-    obligations: Sequence[Obligation], today: date
-) -> Obligation | None:
-    upcoming = [o for o in obligations if o.deadline > today]
+def _next_obligation(obligations: Sequence[Obligation], today: date) -> Obligation | None:
+    upcoming = [o for o in obligations if o.applies_from > today]
     if upcoming:
-        return min(upcoming, key=lambda o: o.deadline)
+        return min(upcoming, key=lambda o: o.applies_from)
     if obligations:
-        return max(obligations, key=lambda o: o.deadline)
+        return max(obligations, key=lambda o: o.applies_from)
     return None
 
 
@@ -178,7 +175,7 @@ def build_system_rows(
                 state_label=STATE_LABELS[sys.state],
                 freshness_pct=round(sys.freshness * 100),
                 next_obligation=obligation_rows([nxt], today)[0] if nxt else None,
-                ruler_pos=ruler_position(nxt.deadline) if nxt else None,
+                ruler_pos=ruler_position(nxt.applies_from) if nxt else None,
             )
         )
     return rows
@@ -187,17 +184,22 @@ def build_system_rows(
 def build_milestones(rulepack: RulePack, today: date) -> list[Milestone]:
     by_day: dict[date, list[Obligation]] = {}
     for o in rulepack.obligations:
-        by_day.setdefault(o.deadline, []).append(o)
-    return [
-        Milestone(
-            label=" / ".join(o.title for o in obs),
-            article=", ".join(o.article for o in obs),
-            day=format_day(day),
-            pos=ruler_position(day),
-            past=day <= today,
+        by_day.setdefault(o.applies_from, []).append(o)
+    milestones: list[Milestone] = []
+    for day, obs in sorted(by_day.items()):
+        label = obs[0].title if len(obs) == 1 else f"{len(obs)} obligations apply"
+        articles = sorted({o.article.split(" (")[0] for o in obs})
+        article = ", ".join(articles[:3]) + (" and more" if len(articles) > 3 else "")
+        milestones.append(
+            Milestone(
+                label=label,
+                article=article,
+                day=format_day(day),
+                pos=ruler_position(day),
+                past=day <= today,
+            )
         )
-        for day, obs in sorted(by_day.items())
-    ]
+    return milestones
 
 
 def ruler_years() -> list[tuple[int, float]]:

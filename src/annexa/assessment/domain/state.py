@@ -1,12 +1,12 @@
 from typing import TypedDict
 
-from annexa.inventory.domain.value_objects import ProviderRole, RiskTier
-
 
 class AssessmentState(TypedDict, total=False):
     system_id: str
     description: str
-
-    role: ProviderRole
-    risk_tier: RiskTier
+    role: str
+    risk_tier: str
     justification: str
+    references: list[str]
+    confidence: float | None
+    method: str

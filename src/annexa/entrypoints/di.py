@@ -1,38 +1,185 @@
-from collections.abc import Callable
+from dataclasses import dataclass
 
-from annexa.drift.application.service import (
-    AISystemStore,
-    DriftAlertPublisher,
-    DriftBaselineStore,
-    GitHubReporter,
+from redis.asyncio import Redis
+
+from annexa.assessment.application.keyword_classifier import KeywordClassifier
+from annexa.assessment.application.llm_classifier import LlmClassifier
+from annexa.assessment.application.services import RegisterService
+from annexa.assessment.domain.ports import UseCaseClassifier
+from annexa.config.settings import Settings, get_settings
+from annexa.documents.application.service import DocumentService
+from annexa.drift.application.service import DriftService, WebhookSecrets
+from annexa.drift.infrastructure.github import GitHubPullRequestReporter
+from annexa.entrypoints.uow import AppUnitOfWork
+from annexa.evidence.application.service import EvidenceLedgerService
+from annexa.identity.application.security import TokenSettings
+from annexa.identity.application.services import AuthService, IdentityAdminService
+from annexa.identity.domain.entities import Principal
+from annexa.identity.infrastructure.orm import FernetSecretCipher
+from annexa.notifications.application.outbox import (
+    NotificationTargetService,
+    OutboxRelayService,
 )
-from annexa.drift.infrastructure.github import (
-    GitHubApiReporter,
-    InMemoryDriftStores,
+from annexa.notifications.infrastructure.senders import (
+    ChannelRouter,
+    HttpNotificationSender,
+    SmtpConfig,
+    SmtpNotificationSender,
 )
-from annexa.evidence.application.uow import EvidenceUnitOfWork
-from annexa.evidence.infrastructure.orm import SqlAlchemyEvidenceUnitOfWork
-from annexa.regulation.application.ports import LLMProvider
-from annexa.regulation.infrastructure.llm_google import GoogleGenAIProvider
+from annexa.regulation.application.services import RegulationService
+from annexa.regulation.infrastructure.orm import EMBEDDING_DIMENSIONS
+from annexa.rules.application.engine import load_rulepack
+from annexa.rules.domain.models import RulePack
+from annexa.shared.application.llm import EmbeddingProvider, LLMProvider
+from annexa.shared.application.ratelimit import RateLimiter
+from annexa.shared.domain.ids import TenantId
 from annexa.shared.domain.time import Clock, SystemClock
+from annexa.shared.infrastructure.database import Database
+from annexa.shared.infrastructure.llm.common import DisabledLLMProvider
+from annexa.shared.infrastructure.llm.gemini import GeminiProvider
+from annexa.shared.infrastructure.llm.openai_compatible import OpenAICompatibleProvider
+from annexa.shared.infrastructure.ratelimit import RedisRateLimiter
+
+
+@dataclass
+class LanguageModels:
+    llm: LLMProvider
+    embeddings: EmbeddingProvider
+
+
+def build_language_models(settings: Settings) -> LanguageModels:
+    if settings.llm_provider == "gemini" and settings.gemini_api_key is not None:
+        gemini = GeminiProvider(
+            settings.gemini_api_key.get_secret_value(),
+            model=settings.gemini_model,
+            embedding_model=settings.gemini_embedding_model,
+            dimensions=EMBEDDING_DIMENSIONS,
+            timeout_seconds=settings.llm_timeout_seconds,
+        )
+        return LanguageModels(llm=gemini, embeddings=gemini)
+    if settings.llm_provider == "openai_compatible" and settings.openai_api_key is not None:
+        openai = OpenAICompatibleProvider(
+            base_url=settings.openai_base_url,
+            api_key=settings.openai_api_key.get_secret_value(),
+            model=settings.openai_model,
+            embedding_model=settings.openai_embedding_model,
+            dimensions=EMBEDDING_DIMENSIONS,
+            timeout_seconds=settings.llm_timeout_seconds,
+        )
+        return LanguageModels(llm=openai, embeddings=openai)
+    disabled = DisabledLLMProvider()
+    return LanguageModels(llm=disabled, embeddings=disabled)
+
+
+class TenantWebhookSecrets(WebhookSecrets):
+    def __init__(self, container: "Container") -> None:
+        self._container = container
+
+    async def secret_for(self, tenant_id: TenantId) -> str | None:
+        async with self._container.uow(tenant_id=tenant_id) as uow:
+            encrypted = await uow.tenants.get_webhook_secret(tenant_id)
+        if encrypted is None:
+            return None
+        return self._container.cipher.decrypt(encrypted)
 
 
 class Container:
-    def __init__(self) -> None:
-        self.clock: Clock = SystemClock()
-        self.llm_provider: LLMProvider = GoogleGenAIProvider()
-        self.evidence_uow_factory: Callable[[], EvidenceUnitOfWork] = (
-            SqlAlchemyEvidenceUnitOfWork
+    def __init__(
+        self,
+        settings: Settings | None = None,
+        *,
+        clock: Clock | None = None,
+        database: Database | None = None,
+        models: LanguageModels | None = None,
+        rate_limiter: RateLimiter | None = None,
+        classifier: UseCaseClassifier | None = None,
+    ) -> None:
+        self.settings = settings or get_settings()
+        self.clock: Clock = clock or SystemClock()
+        self.database = database or Database(
+            self.settings.database_url, pool_size=self.settings.database_pool_size
         )
-        drift_stores = InMemoryDriftStores()
-        self.drift_baselines: DriftBaselineStore = drift_stores
-        self.drift_systems: AISystemStore = drift_stores
-        self.drift_alerts: DriftAlertPublisher = drift_stores
-        self.github_reporter: GitHubReporter = GitHubApiReporter()
+        self.redis: Redis = Redis.from_url(self.settings.redis_url)
+        self.rate_limiter: RateLimiter = rate_limiter or RedisRateLimiter(self.redis)
+        self.cipher = FernetSecretCipher(self.settings.encryption_key())
+        self.models = models or build_language_models(self.settings)
+        self.rulepack: RulePack = load_rulepack(self.settings.rulepack_path)
+        self.classifier: UseCaseClassifier = classifier or (
+            LlmClassifier(self.models.llm)
+            if self.settings.uses_llm_screening
+            else KeywordClassifier()
+        )
+        self.token_settings = TokenSettings(
+            secret=self.settings.jwt_key(),
+            algorithm=self.settings.jwt_algorithm,
+            issuer=self.settings.jwt_issuer,
+            audience=self.settings.jwt_audience,
+            expires_minutes=self.settings.jwt_access_expires_minutes,
+        )
+        self.auth = AuthService(lambda: self.uow(bypass=True), self.clock, self.token_settings)
+        self.identity = IdentityAdminService(
+            lambda tenant: self.uow(tenant_id=tenant, bypass=tenant is None),
+            self.clock,
+            self.cipher,
+        )
+        self.register = RegisterService(
+            self.scoped,
+            self.clock,
+            self.classifier,
+            self.rulepack.version,
+        )
+        self.evidence = EvidenceLedgerService(self.scoped, self.clock)
+        self.documents = DocumentService(self.scoped, self.rulepack, self.clock)
+        self.notification_targets = NotificationTargetService(self.scoped, self.clock)
+        self.regulation = RegulationService(
+            lambda: self.uow(bypass=True),
+            self.models.embeddings,
+            self.models.llm,
+            version=self.settings.regulation_version,
+            top_k=self.settings.rag_top_k,
+        )
+        self.drift = DriftService(
+            lambda tenant: self.uow(tenant_id=tenant),
+            TenantWebhookSecrets(self),
+            GitHubPullRequestReporter(
+                self.settings.github_token.get_secret_value()
+                if self.settings.github_token
+                else None,
+                api_url=self.settings.github_api_url,
+            ),
+            self.clock,
+        )
+        smtp = (
+            SmtpConfig(
+                host=self.settings.smtp_host,
+                port=self.settings.smtp_port,
+                username=self.settings.smtp_username,
+                password=self.settings.smtp_password.get_secret_value()
+                if self.settings.smtp_password
+                else None,
+                sender=self.settings.smtp_from or "annexa@localhost",
+                starttls=self.settings.smtp_starttls,
+            )
+            if self.settings.smtp_host
+            else None
+        )
+        self.outbox_relay = OutboxRelayService(
+            lambda: self.uow(bypass=True),
+            ChannelRouter(HttpNotificationSender(), SmtpNotificationSender(smtp)),
+            self.clock,
+        )
 
+    def uow(self, *, tenant_id: TenantId | None = None, bypass: bool = False) -> AppUnitOfWork:
+        return AppUnitOfWork(
+            self.database.session_factory,
+            self.clock,
+            tenant_id=tenant_id,
+            bypass_tenant_isolation=bypass,
+        )
 
-_container = Container()
+    def scoped(self, principal: Principal) -> AppUnitOfWork:
+        return self.uow(tenant_id=principal.tenant_id)
 
-
-def get_container() -> Container:
-    return _container
+    async def aclose(self) -> None:
+        await self.database.dispose()
+        await self.redis.aclose()

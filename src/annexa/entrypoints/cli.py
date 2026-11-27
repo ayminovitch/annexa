@@ -1,0 +1,93 @@
+import asyncio
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+from typing import Annotated
+
+import httpx
+import typer
+
+from annexa.assessment.application.keyword_classifier import KeywordClassifier
+from annexa.entrypoints.di import Container
+from annexa.evals.runner import (
+    DEFAULT_DATASET,
+    KEYWORD_BASELINE_MIN_ACCURACY,
+    EvalReport,
+    format_report,
+    run_classification_eval,
+)
+from annexa.regulation.domain.parsing import parse_eurlex_html, parse_plain_text
+
+app = typer.Typer(help="Annexa administration commands.", no_args_is_help=True)
+
+DEFAULT_ACT_URL = "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32024R1689"
+
+
+def _run[T](work: Callable[[Container], Awaitable[T]]) -> T:
+    async def main() -> T:
+        container = Container()
+        try:
+            return await work(container)
+        finally:
+            await container.aclose()
+
+    return asyncio.run(main())
+
+
+@app.command(help="Create an organisation and its first owner account.")
+def bootstrap(
+    tenant: Annotated[str, typer.Option(help="Organisation name")],
+    email: Annotated[str, typer.Option(help="Owner e-mail address")],
+    password: Annotated[str, typer.Option(prompt=True, hide_input=True, confirmation_prompt=True)],
+) -> None:
+    result = _run(
+        lambda c: c.identity.bootstrap(
+            tenant_name=tenant, owner_email=email, owner_password=password
+        )
+    )
+    typer.echo(f"Tenant id:       {result.tenant.id}")
+    typer.echo(f"Owner user id:   {result.owner.id}")
+    typer.echo(f"CI webhook path: /webhooks/ci/{result.tenant.id}")
+    typer.echo(f"CI webhook secret (shown once): {result.webhook_secret}")
+
+
+@app.command("ingest-act", help="Load the AI Act text, embed it and store it.")
+def ingest_act(
+    source: Annotated[
+        str, typer.Option(help="Path or https URL of the EUR-Lex HTML or plain text")
+    ] = DEFAULT_ACT_URL,
+) -> None:
+    if source.startswith("https://"):
+        response = httpx.get(source, timeout=60, follow_redirects=True)
+        response.raise_for_status()
+        text = response.text
+    else:
+        text = Path(source).read_text(encoding="utf-8")
+    sections = parse_eurlex_html(text) if "<html" in text[:2000].lower() else parse_plain_text(text)
+    typer.echo(f"Parsed {len(sections)} articles and annexes.")
+    report = _run(lambda c: c.regulation.ingest(sections))
+    typer.echo(f"Stored {report.chunks} chunks for regulation {report.version}.")
+
+
+@app.command("eval", help="Run the classification eval. Exits 1 below the threshold.")
+def run_eval(
+    dataset: Annotated[Path, typer.Option(help="Golden dataset YAML")] = DEFAULT_DATASET,
+    use_llm: Annotated[bool, typer.Option("--llm", help="Use the configured LLM")] = False,
+    min_accuracy: Annotated[float, typer.Option(min=0, max=1)] = KEYWORD_BASELINE_MIN_ACCURACY,
+) -> None:
+    async def work() -> EvalReport:
+        if not use_llm:
+            return await run_classification_eval(KeywordClassifier(), dataset, min_accuracy)
+        container = Container()
+        try:
+            return await run_classification_eval(container.classifier, dataset, min_accuracy)
+        finally:
+            await container.aclose()
+
+    report = asyncio.run(work())
+    typer.echo(format_report(report, "LLM classifier" if use_llm else "Keyword classifier"))
+    if not report.passed:
+        raise typer.Exit(code=1)
+
+
+if __name__ == "__main__":
+    app()

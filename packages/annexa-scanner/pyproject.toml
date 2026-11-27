@@ -1,12 +1,14 @@
 [project]
 name = "annexa-scanner"
-version = "0.1.0"
-description = "Static analysis CLI for AI Act discovery"
+version = "0.2.0"
+description = "Find AI SDKs and models in Python code and emit a CycloneDX AI-BOM"
 readme = "README.md"
 requires-python = ">=3.13"
+license = "Apache-2.0"
 dependencies = [
     "typer>=0.12.3",
-    "rich>=13.9.2"
+    "rich>=13.9.2",
+    "httpx>=0.27.2",
 ]
 
 [project.scripts]

@@ -1,21 +1,23 @@
-from collections.abc import AsyncGenerator
 from typing import Protocol
 
-
-class EmbeddingProvider(Protocol):
-    """
-    Port: Abstraction for generating vector embeddings from text.
-    The Application layer depends on this, not on google-genai directly.
-    """
-
-    async def generate_embedding(self, text: str) -> list[float]: ...
+from annexa.regulation.domain.entities import RegulationChunk, RetrievedChunk
+from annexa.shared.application.uow import UnitOfWork
 
 
-class LLMProvider(Protocol):
-    """
-    Port: Abstraction for text generation
-    """
+class ChunkRepository(Protocol):
+    async def replace_version(
+        self, version: str, chunks: list[tuple[RegulationChunk, list[float]]]
+    ) -> None: ...
 
-    async def generate_text(self, prompt: str) -> str: ...
+    async def search(
+        self, embedding: list[float], *, version: str, limit: int
+    ) -> list[RetrievedChunk]: ...
 
-    def generate_text_stream(self, prompt: str) -> AsyncGenerator[str]: ...
+    async def find_by_reference(self, reference: str, *, version: str) -> list[RegulationChunk]: ...
+
+    async def count(self, version: str) -> int: ...
+
+
+class RegulationUnitOfWork(UnitOfWork, Protocol):
+    @property
+    def chunks(self) -> ChunkRepository: ...

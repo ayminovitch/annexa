@@ -17,5 +17,5 @@
   <h4>No obligations in rule pack {{ rulepack_version }} for this tier and role.</h4>
   {% endif %}
 
-  <p class="caveat">This is a keyword screening, not a decision. A compliance officer has to confirm the tier before it goes into the register.</p>
+  <p class="caveat">{% if method == "llm" %}This is a language-model screening{% else %}This is a keyword screening{% endif %}, not a decision. A compliance officer has to confirm the tier before it goes into the register.</p>
 </article>

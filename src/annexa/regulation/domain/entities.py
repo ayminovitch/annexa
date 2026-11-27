@@ -1,14 +1,26 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
-from annexa.shared.domain.entity import BaseEntity
 from annexa.shared.domain.ids import ChunkId
 
 
-@dataclass(kw_only=True)
-class RegulationChunk(BaseEntity):
+@dataclass(frozen=True, kw_only=True)
+class RegulationChunk:
     id: ChunkId
-    regulation_version: str  # e.g., "2026/1689"
-    article: str | None  # e.g., "Article 1"
-    paragraph: str | None  # e.g., "1(a)"
+    regulation_version: str
+    reference: str
+    heading: str
+    ordinal: int
     text: str
-    embedding: list[float] | None = field(default=None)
+
+
+@dataclass(frozen=True, kw_only=True)
+class RetrievedChunk:
+    chunk: RegulationChunk
+    distance: float
+
+
+@dataclass(frozen=True, kw_only=True)
+class Section:
+    reference: str
+    heading: str
+    paragraphs: tuple[str, ...]

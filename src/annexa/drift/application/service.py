@@ -1,124 +1,196 @@
+import hashlib
+import hmac
+from collections.abc import Callable
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Protocol
 
-from annexa.drift.domain.bom import BomDiff, BomSnapshot, diff_boms
-from annexa.inventory.domain.entities import AISystem
+import structlog
+
+from annexa.drift.domain.bom import BomSnapshot, diff_boms
+from annexa.inventory.domain.repository import SystemRepository
 from annexa.inventory.domain.value_objects import SystemState
-from annexa.shared.domain.ids import SystemId, TenantId
+from annexa.shared.application.events import EventPublisher
+from annexa.shared.application.uow import UnitOfWork
+from annexa.shared.domain.exceptions import AuthenticationError, NotFoundError
+from annexa.shared.domain.ids import TenantId
 from annexa.shared.domain.time import Clock
 
-
-class DriftBaselineStore(Protocol):
-    async def get_baseline(
-        self, tenant_id: TenantId, repo: str
-    ) -> BomSnapshot | None: ...
+logger = structlog.get_logger()
 
 
-class AISystemStore(Protocol):
-    async def get_by_id(
-        self, tenant_id: TenantId, system_id: SystemId
-    ) -> AISystem | None: ...
-
-    async def save(self, system: AISystem) -> None: ...
+class CiEventKind(StrEnum):
+    PULL_REQUEST = "pull_request"
+    PUSH = "push"
 
 
-class GitHubReporter(Protocol):
-    async def post_pr_impact(
+class BaselineStore(Protocol):
+    async def get(self, repository: str) -> BomSnapshot | None: ...
+
+    async def put(
+        self, tenant_id: TenantId, repository: str, bom: BomSnapshot, commit_sha: str
+    ) -> None: ...
+
+
+class DeliveryLog(Protocol):
+    async def record(self, tenant_id: TenantId, delivery_id: str) -> bool: ...
+
+
+class WebhookSecrets(Protocol):
+    async def secret_for(self, tenant_id: TenantId) -> str | None: ...
+
+
+class PullRequestReporter(Protocol):
+    async def report(
         self,
         *,
-        repo: str,
+        repository: str,
         pr_number: int,
         head_sha: str,
-        comment_body: str,
+        comment: str,
         has_drift: bool,
     ) -> None: ...
 
 
-class DriftAlertPublisher(Protocol):
-    async def publish_drift_alert(
-        self,
-        *,
-        tenant_id: TenantId,
-        system_id: SystemId,
-        repo: str,
-        pr_number: int,
-        diff: BomDiff,
-    ) -> None: ...
+class DriftUnitOfWork(UnitOfWork, Protocol):
+    @property
+    def baselines(self) -> BaselineStore: ...
+
+    @property
+    def deliveries(self) -> DeliveryLog: ...
+
+    @property
+    def systems(self) -> SystemRepository: ...
+
+    @property
+    def events(self) -> EventPublisher: ...
 
 
 @dataclass(frozen=True, kw_only=True)
-class AnalyzePrDriftCommand:
-    tenant_id: TenantId
-    system_id: SystemId
-    repo: str
-    pr_number: int
+class CiEvent:
+    kind: CiEventKind
+    repository: str
     head_sha: str
-    candidate_bom: BomSnapshot
+    bom: BomSnapshot
+    pr_number: int | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
-class DriftAnalysisResult:
+class DriftResult:
+    duplicate: bool
     has_drift: bool
-    marked_stale: bool
-    added_count: int
-    removed_count: int
-    changed_count: int
-    comment_body: str
+    added: int
+    removed: int
+    changed: int
+    stale_systems: list[str]
+    affected_systems: list[str]
+    baseline_updated: bool
 
 
-class DriftImpactService:
+def signature_matches(body: bytes, header: str | None, secret: str) -> bool:
+    if not header or not header.startswith("sha256=") or not secret:
+        return False
+    expected = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, header)
+
+
+class DriftService:
     def __init__(
         self,
-        *,
-        baselines: DriftBaselineStore,
-        systems: AISystemStore,
-        reporter: GitHubReporter,
-        alerts: DriftAlertPublisher,
+        uow_factory: Callable[[TenantId], DriftUnitOfWork],
+        secrets: WebhookSecrets,
+        reporter: PullRequestReporter,
         clock: Clock,
     ) -> None:
-        self._baselines = baselines
-        self._systems = systems
+        self._uow_factory = uow_factory
+        self._secrets = secrets
         self._reporter = reporter
-        self._alerts = alerts
         self._clock = clock
 
-    async def analyze_pr(self, cmd: AnalyzePrDriftCommand) -> DriftAnalysisResult:
-        baseline = await self._baselines.get_baseline(cmd.tenant_id, cmd.repo)
-        if baseline is None:
-            baseline = BomSnapshot(components=())
+    async def authenticate(self, tenant_id: TenantId, body: bytes, signature: str | None) -> None:
+        secret = await self._secrets.secret_for(tenant_id)
+        if secret is None:
+            raise NotFoundError("Unknown tenant.")
+        if not signature_matches(body, signature, secret):
+            raise AuthenticationError("Webhook signature verification failed.")
 
-        diff = diff_boms(baseline, cmd.candidate_bom)
-        comment_body = diff.format_pr_comment()
-        marked_stale = False
+    async def handle(self, tenant_id: TenantId, delivery_id: str, event: CiEvent) -> DriftResult:
+        now = self._clock.now()
+        async with self._uow_factory(tenant_id) as uow:
+            if not await uow.deliveries.record(tenant_id, delivery_id):
+                return DriftResult(
+                    duplicate=True,
+                    has_drift=False,
+                    added=0,
+                    removed=0,
+                    changed=0,
+                    stale_systems=[],
+                    affected_systems=[],
+                    baseline_updated=False,
+                )
+            baseline = await uow.baselines.get(event.repository) or BomSnapshot(components=())
+            diff = diff_boms(baseline, event.bom)
+            linked = await uow.systems.find_by_repository(event.repository)
+            affected = [s.name for s in linked if s.state == SystemState.APPROVED]
+            stale: list[str] = []
+            baseline_updated = False
 
-        if diff.has_drift:
-            system = await self._systems.get_by_id(cmd.tenant_id, cmd.system_id)
-            if system is not None and system.state == SystemState.APPROVED:
-                system.mark_stale(self._clock.now())
-                await self._systems.save(system)
-                marked_stale = True
+            if event.kind == CiEventKind.PUSH:
+                await uow.baselines.put(tenant_id, event.repository, event.bom, event.head_sha)
+                baseline_updated = True
+                if diff.has_drift:
+                    for system in linked:
+                        if system.state != SystemState.APPROVED:
+                            continue
+                        system.mark_stale(now)
+                        await uow.systems.save(system)
+                        stale.append(system.name)
+                        await uow.events.publish(
+                            tenant_id,
+                            "system.stale",
+                            {
+                                "system_id": str(system.id),
+                                "system_name": system.name,
+                                "repository": event.repository,
+                                "commit": event.head_sha,
+                                **diff.summary(),
+                            },
+                        )
+                    await uow.events.publish(
+                        tenant_id,
+                        "drift.detected",
+                        {
+                            "repository": event.repository,
+                            "commit": event.head_sha,
+                            **diff.summary(),
+                        },
+                    )
+            await uow.commit()
 
-            await self._alerts.publish_drift_alert(
-                tenant_id=cmd.tenant_id,
-                system_id=cmd.system_id,
-                repo=cmd.repo,
-                pr_number=cmd.pr_number,
-                diff=diff,
-            )
+        if event.kind == CiEventKind.PULL_REQUEST and event.pr_number is not None:
+            try:
+                await self._reporter.report(
+                    repository=event.repository,
+                    pr_number=event.pr_number,
+                    head_sha=event.head_sha,
+                    comment=diff.format_pr_comment(affected),
+                    has_drift=diff.has_drift,
+                )
+            except Exception as exc:
+                logger.warning(
+                    "pull_request_report_failed",
+                    repository=event.repository,
+                    pr_number=event.pr_number,
+                    error=f"{type(exc).__name__}: {exc}",
+                )
 
-        await self._reporter.post_pr_impact(
-            repo=cmd.repo,
-            pr_number=cmd.pr_number,
-            head_sha=cmd.head_sha,
-            comment_body=comment_body,
+        return DriftResult(
+            duplicate=False,
             has_drift=diff.has_drift,
-        )
-
-        return DriftAnalysisResult(
-            has_drift=diff.has_drift,
-            marked_stale=marked_stale,
-            added_count=len(diff.added),
-            removed_count=len(diff.removed),
-            changed_count=len(diff.changed),
-            comment_body=comment_body,
+            added=len(diff.added),
+            removed=len(diff.removed),
+            changed=len(diff.changed),
+            stale_systems=stale,
+            affected_systems=affected,
+            baseline_updated=baseline_updated,
         )

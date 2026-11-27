@@ -1,0 +1,167 @@
+version: "2026.2.0"
+description: >-
+  Obligations of Regulation (EU) 2024/1689 (AI Act) as amended by the Digital
+  Omnibus on AI, published in the Official Journal on 24 July 2026. Illustrative:
+  have qualified counsel review before relying on it.
+regulation: "2024/1689"
+reviewed_on: "2026-11-27"
+sources:
+  - "https://eur-lex.europa.eu/eli/reg/2024/1689/oj"
+  - "https://eur-lex.europa.eu/eli/reg/2026/1744/oj"
+obligations:
+  - id: "OBL-ART4-LITERACY"
+    title: "Take measures to support AI literacy of staff operating AI systems"
+    article: "Article 4"
+    applies_from: "2025-02-02"
+    conditions:
+      roles: ["provider", "deployer"]
+    source: "https://eur-lex.europa.eu/eli/reg/2024/1689/oj#art_4"
+    note: "Recast by the Digital Omnibus from 'ensure' to 'take measures to support'."
+
+  - id: "OBL-ART5-CEASE"
+    title: "Stop placing on the market or using the prohibited practice"
+    article: "Article 5"
+    applies_from: "2025-02-02"
+    conditions:
+      risk_tiers: ["prohibited_practice"]
+    source: "https://eur-lex.europa.eu/eli/reg/2024/1689/oj#art_5"
+
+  - id: "OBL-ART5-GENAI"
+    title: "Prevent generation of non-consensual intimate imagery and child sexual abuse material"
+    article: "Article 5 (as amended)"
+    applies_from: "2026-12-02"
+    conditions:
+      roles: ["provider", "deployer"]
+      risk_tiers: ["transparency_risk", "gpai_model", "prohibited_practice"]
+    source: "https://eur-lex.europa.eu/eli/reg/2026/1744/oj"
+    note: "New prohibitions added by the Digital Omnibus on AI."
+
+  - id: "OBL-ART53-GPAI"
+    title: "Keep GPAI technical documentation, copyright policy and training-content summary"
+    article: "Article 53"
+    applies_from: "2025-08-02"
+    conditions:
+      roles: ["provider"]
+      risk_tiers: ["gpai_model"]
+    source: "https://eur-lex.europa.eu/eli/reg/2024/1689/oj#art_53"
+    note: "Models placed on the market before 2 August 2025 have until 2 August 2027 (Article 111(3))."
+
+  - id: "OBL-ART50-1-DISCLOSE"
+    title: "Tell people they are interacting with an AI system"
+    article: "Article 50(1)"
+    applies_from: "2026-08-02"
+    conditions:
+      roles: ["provider"]
+      risk_tiers: ["transparency_risk", "high_risk", "high_risk_product"]
+    source: "https://eur-lex.europa.eu/eli/reg/2024/1689/oj#art_50"
+
+  - id: "OBL-ART50-2-MARKING"
+    title: "Mark synthetic audio, image, video and text in a machine-readable way"
+    article: "Article 50(2)"
+    applies_from: "2026-08-02"
+    conditions:
+      roles: ["provider"]
+      risk_tiers: ["transparency_risk", "gpai_model"]
+    source: "https://eur-lex.europa.eu/eli/reg/2024/1689/oj#art_50"
+    note: "Systems placed on the market before 2 August 2026 have until 2 December 2026."
+
+  - id: "OBL-ART50-3-DEPLOYER"
+    title: "Inform people exposed to emotion recognition or biometric categorisation, and disclose deepfakes"
+    article: "Article 50(3)-(4)"
+    applies_from: "2026-08-02"
+    conditions:
+      roles: ["deployer"]
+      risk_tiers: ["transparency_risk", "high_risk"]
+    source: "https://eur-lex.europa.eu/eli/reg/2024/1689/oj#art_50"
+
+  - id: "OBL-HR-RISK"
+    title: "Run a risk management system across the lifecycle"
+    article: "Article 9"
+    applies_from: "2027-12-02"
+    conditions:
+      roles: ["provider"]
+      risk_tiers: ["high_risk"]
+    source: "https://eur-lex.europa.eu/eli/reg/2024/1689/oj#art_9"
+    note: "Systems already on the market are covered only if substantially modified after this date."
+
+  - id: "OBL-HR-DATA-DOCS"
+    title: "Meet data governance, technical documentation and logging requirements"
+    article: "Articles 10 to 12 and Annex IV"
+    applies_from: "2027-12-02"
+    conditions:
+      roles: ["provider"]
+      risk_tiers: ["high_risk"]
+    source: "https://eur-lex.europa.eu/eli/reg/2024/1689/oj#art_11"
+
+  - id: "OBL-HR-OVERSIGHT"
+    title: "Design for transparency to deployers, human oversight, accuracy and robustness"
+    article: "Articles 13 to 15"
+    applies_from: "2027-12-02"
+    conditions:
+      roles: ["provider"]
+      risk_tiers: ["high_risk"]
+    source: "https://eur-lex.europa.eu/eli/reg/2024/1689/oj#art_14"
+
+  - id: "OBL-HR-QMS"
+    title: "Establish a quality management system"
+    article: "Article 17"
+    applies_from: "2027-12-02"
+    conditions:
+      roles: ["provider"]
+      risk_tiers: ["high_risk"]
+    source: "https://eur-lex.europa.eu/eli/reg/2024/1689/oj#art_17"
+
+  - id: "OBL-HR-CONFORMITY"
+    title: "Complete conformity assessment, CE marking and EU database registration"
+    article: "Articles 43, 48 and 49"
+    applies_from: "2027-12-02"
+    conditions:
+      roles: ["provider"]
+      risk_tiers: ["high_risk"]
+    source: "https://eur-lex.europa.eu/eli/reg/2024/1689/oj#art_43"
+
+  - id: "OBL-HR-PMM"
+    title: "Monitor after placing on the market and report serious incidents"
+    article: "Articles 72 and 73"
+    applies_from: "2027-12-02"
+    conditions:
+      roles: ["provider"]
+      risk_tiers: ["high_risk"]
+    source: "https://eur-lex.europa.eu/eli/reg/2024/1689/oj#art_72"
+
+  - id: "OBL-HR-DEPLOYER"
+    title: "Use per instructions, assign human oversight, monitor and keep logs"
+    article: "Article 26"
+    applies_from: "2027-12-02"
+    conditions:
+      roles: ["deployer"]
+      risk_tiers: ["high_risk"]
+    source: "https://eur-lex.europa.eu/eli/reg/2024/1689/oj#art_26"
+
+  - id: "OBL-HR-FRIA"
+    title: "Carry out a fundamental rights impact assessment where Article 27 applies"
+    article: "Article 27"
+    applies_from: "2027-12-02"
+    conditions:
+      roles: ["deployer"]
+      risk_tiers: ["high_risk"]
+    source: "https://eur-lex.europa.eu/eli/reg/2024/1689/oj#art_27"
+    note: "Applies to public bodies, private entities providing public services, and deployers of Annex III 5(b) and 5(c) systems."
+
+  - id: "OBL-HRP-PROVIDER"
+    title: "Meet high-risk requirements for AI safety components of regulated products"
+    article: "Article 6(1), Articles 8 to 17 and Annex I"
+    applies_from: "2028-08-02"
+    conditions:
+      roles: ["provider"]
+      risk_tiers: ["high_risk_product"]
+    source: "https://eur-lex.europa.eu/eli/reg/2024/1689/oj#art_6"
+
+  - id: "OBL-HRP-DEPLOYER"
+    title: "Meet deployer duties for AI safety components of regulated products"
+    article: "Article 26 and Annex I"
+    applies_from: "2028-08-02"
+    conditions:
+      roles: ["deployer"]
+      risk_tiers: ["high_risk_product"]
+    source: "https://eur-lex.europa.eu/eli/reg/2024/1689/oj#art_26"

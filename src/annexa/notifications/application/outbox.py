@@ -1,27 +1,79 @@
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Protocol
 
+import structlog
+
+from annexa.identity.domain.entities import Permission, Principal
+from annexa.identity.domain.policies import require
 from annexa.notifications.domain.outbox import (
     NotificationChannel,
+    NotificationTarget,
     OutboxMessage,
+    OutboxStatus,
 )
-from annexa.shared.domain.ids import OutboxId, TenantId, generate_uuid
+from annexa.shared.application.events import EventPublisher
+from annexa.shared.application.uow import UnitOfWork
+from annexa.shared.domain.exceptions import InvalidInputError, NotFoundError
+from annexa.shared.domain.ids import (
+    NotificationTargetId,
+    OutboxId,
+    TenantId,
+    generate_uuid,
+)
 from annexa.shared.domain.time import Clock
+
+logger = structlog.get_logger()
+
+LEASE_DURATION = timedelta(minutes=5)
+KNOWN_EVENTS = frozenset(
+    {
+        "*",
+        "assessment.requested",
+        "assessment.rejected",
+        "system.approved",
+        "system.retired",
+        "system.stale",
+        "drift.detected",
+    }
+)
+
+
+class PermanentDeliveryError(Exception):
+    pass
 
 
 class OutboxRepository(Protocol):
     async def add(self, message: OutboxMessage) -> None: ...
 
-    async def claim_pending(
-        self, now: datetime, limit: int = 50
+    async def claim_due(
+        self, now: datetime, lease_until: datetime, limit: int
     ) -> list[OutboxMessage]: ...
 
     async def save(self, message: OutboxMessage) -> None: ...
 
 
+class NotificationTargetRepository(Protocol):
+    async def add(self, target: NotificationTarget) -> None: ...
+
+    async def list_all(self) -> list[NotificationTarget]: ...
+
+    async def delete(self, target_id: NotificationTargetId) -> bool: ...
+
+
 class NotificationSender(Protocol):
     async def send(self, message: OutboxMessage) -> None: ...
+
+
+class OutboxUnitOfWork(UnitOfWork, Protocol):
+    @property
+    def outbox(self) -> OutboxRepository: ...
+
+
+class TargetsUnitOfWork(UnitOfWork, Protocol):
+    @property
+    def notification_targets(self) -> NotificationTargetRepository: ...
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -32,67 +84,137 @@ class DispatchSummary:
     failed: int
 
 
+class OutboxEventPublisher(EventPublisher):
+    def __init__(
+        self,
+        targets: NotificationTargetRepository,
+        outbox: OutboxRepository,
+        clock: Clock,
+    ) -> None:
+        self._targets = targets
+        self._outbox = outbox
+        self._clock = clock
+        self._cache: list[NotificationTarget] | None = None
+
+    async def publish(self, tenant_id: TenantId, event_type: str, payload: dict[str, Any]) -> None:
+        if self._cache is None:
+            self._cache = await self._targets.list_all()
+        now = self._clock.now()
+        for target in self._cache:
+            if target.tenant_id != tenant_id or not target.wants(event_type):
+                continue
+            await self._outbox.add(
+                OutboxMessage(
+                    id=OutboxId(generate_uuid()),
+                    tenant_id=tenant_id,
+                    event_type=event_type,
+                    channel=target.channel,
+                    recipient=target.destination,
+                    payload=payload,
+                    next_attempt_at=now,
+                    created_at=now,
+                )
+            )
+
+
 class OutboxRelayService:
     def __init__(
         self,
-        repo: OutboxRepository,
+        uow_factory: Callable[[], OutboxUnitOfWork],
         sender: NotificationSender,
         clock: Clock,
     ) -> None:
-        self._repo = repo
+        self._uow_factory = uow_factory
         self._sender = sender
         self._clock = clock
 
-    async def enqueue(
-        self,
-        *,
-        tenant_id: TenantId,
-        event_type: str,
-        channel: NotificationChannel,
-        recipient: str,
-        payload: dict[str, Any],
-        max_attempts: int = 5,
-    ) -> OutboxMessage:
+    async def dispatch_due(self, limit: int = 50) -> DispatchSummary:
         now = self._clock.now()
-        message = OutboxMessage(
-            id=OutboxId(generate_uuid()),
-            tenant_id=tenant_id,
-            event_type=event_type,
-            channel=channel,
-            recipient=recipient,
-            payload=payload,
-            max_attempts=max_attempts,
-            next_attempt_at=now,
-            created_at=now,
-        )
-        await self._repo.add(message)
-        return message
+        async with self._uow_factory() as uow:
+            messages = await uow.outbox.claim_due(now, now + LEASE_DURATION, limit)
+            await uow.commit()
 
-    async def dispatch_pending(self, limit: int = 50) -> DispatchSummary:
-        now = self._clock.now()
-        messages = await self._repo.claim_pending(now=now, limit=limit)
-        sent = 0
-        retried = 0
-        failed = 0
-
+        sent = retried = failed = 0
         for msg in messages:
             try:
                 await self._sender.send(msg)
+            except PermanentDeliveryError as exc:
+                msg.record_failure(str(exc), self._clock.now(), permanent=True)
             except Exception as exc:
-                msg.record_failure(str(exc), now)
-                await self._repo.save(msg)
-                if msg.status.value == "failed":
-                    failed += 1
-                else:
-                    retried += 1
+                msg.record_failure(f"{type(exc).__name__}: {exc}", self._clock.now())
             else:
-                msg.mark_sent(now)
-                await self._repo.save(msg)
-                sent += 1
+                msg.mark_sent(self._clock.now())
 
-        return DispatchSummary(
-            claimed=len(messages),
-            sent=sent,
-            retried=retried,
-            failed=failed,
+            if msg.status == OutboxStatus.SENT:
+                sent += 1
+            elif msg.status == OutboxStatus.FAILED:
+                failed += 1
+                logger.warning(
+                    "outbox_message_dead_lettered",
+                    message_id=str(msg.id),
+                    event_type=msg.event_type,
+                    error=msg.last_error,
+                )
+            else:
+                retried += 1
+            async with self._uow_factory() as uow:
+                await uow.outbox.save(msg)
+                await uow.commit()
+
+        return DispatchSummary(claimed=len(messages), sent=sent, retried=retried, failed=failed)
+
+
+def validate_destination(channel: NotificationChannel, destination: str) -> str:
+    cleaned = destination.strip()
+    if channel == NotificationChannel.EMAIL:
+        if "@" not in cleaned or len(cleaned) > 255 or any(c in cleaned for c in "\r\n,;"):
+            raise InvalidInputError("Give a single valid e-mail address.")
+        return cleaned
+    if not cleaned.startswith("https://") or len(cleaned) > 500:
+        raise InvalidInputError("Webhook destinations must be HTTPS URLs.")
+    return cleaned
+
+
+class NotificationTargetService:
+    def __init__(self, uow_factory: Callable[[Principal], TargetsUnitOfWork], clock: Clock) -> None:
+        self._uow_factory = uow_factory
+        self._clock = clock
+
+    async def add(
+        self,
+        actor: Principal,
+        *,
+        channel: NotificationChannel,
+        destination: str,
+        event_types: set[str],
+    ) -> NotificationTarget:
+        require(actor, Permission.INTEGRATIONS_MANAGE)
+        unknown = event_types - KNOWN_EVENTS
+        if unknown or not event_types:
+            raise InvalidInputError(
+                "Unknown or missing event types. Use any of: " + ", ".join(sorted(KNOWN_EVENTS))
+            )
+        target = NotificationTarget(
+            id=NotificationTargetId(generate_uuid()),
+            tenant_id=actor.tenant_id,
+            channel=channel,
+            destination=validate_destination(channel, destination),
+            event_types=frozenset(event_types),
+            created_at=self._clock.now(),
         )
+        async with self._uow_factory(actor) as uow:
+            await uow.notification_targets.add(target)
+            await uow.commit()
+        return target
+
+    async def list_targets(self, actor: Principal) -> list[NotificationTarget]:
+        require(actor, Permission.INTEGRATIONS_MANAGE)
+        async with self._uow_factory(actor) as uow:
+            return await uow.notification_targets.list_all()
+
+    async def remove(self, actor: Principal, target_id: NotificationTargetId) -> None:
+        require(actor, Permission.INTEGRATIONS_MANAGE)
+        async with self._uow_factory(actor) as uow:
+            if not await uow.notification_targets.delete(target_id):
+                raise NotFoundError("Notification target not found.")
+            await uow.commit()

@@ -1,222 +1,366 @@
 from abc import ABC, abstractmethod
-from collections.abc import Sequence
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import dataclass, field
+from datetime import date, datetime
 
 from annexa.inventory.domain.entities import AISystem
 from annexa.inventory.domain.value_objects import SystemState
-from annexa.shared.domain.ids import EvidenceId, SystemId
+
+NOT_EVIDENCED = "Not evidenced in Annexa yet. Add this before relying on the document."
 
 
 @dataclass(frozen=True, kw_only=True)
-class EvidenceLink:
-    evidence_id: EvidenceId
-    summary: str
-    recorded_at: datetime
+class ObligationFact:
+    id: str
+    title: str
+    article: str
+    applies_from: date
+    source_url: str | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class AssessmentFact:
+    decided_at: datetime
+    risk_tier: str
+    provider_role: str
+    justification: str
+    decision_note: str
+    method: str
+    overridden: bool
+    rulepack_version: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class EvidenceFact:
+    entries: int
+    human_overrides: int
+    first_recorded_at: datetime | None
+    last_recorded_at: datetime | None
+    ledger_valid: bool
+    merkle_root: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class DocumentFacts:
+    system: AISystem
+    generated_at: datetime
+    rulepack_version: str
+    obligations: tuple[ObligationFact, ...]
+    approval: AssessmentFact | None
+    evidence: EvidenceFact
+    stale_after_days: int = 30
 
 
 @dataclass(frozen=True, kw_only=True)
 class DocumentSection:
     title: str
-    article_ref: str
+    reference: str
     body: str
-    evidence_links: tuple[EvidenceLink, ...]
-    freshness_score: float
-
-
-@dataclass(frozen=True, kw_only=True)
-class DocumentContext:
-    system: AISystem
-    evidence: tuple[EvidenceLink, ...]
-    generated_at: datetime
-    version: int = 1
-    stale_after_days: int = 30
+    freshness: float | None
+    gaps: tuple[str, ...] = field(default_factory=tuple)
 
 
 @dataclass(frozen=True, kw_only=True)
 class ComplianceDocument:
     doc_type: str
-    system_id: SystemId
+    title: str
     system_name: str
-    version: int
+    system_id: str
     generated_at: datetime
+    rulepack_version: str
     sections: tuple[DocumentSection, ...]
-    overall_freshness: float
+
+    @property
+    def gaps(self) -> tuple[str, ...]:
+        return tuple(g for s in self.sections for g in s.gaps)
+
+    @property
+    def overall_freshness(self) -> float:
+        scores = [s.freshness for s in self.sections if s.freshness is not None]
+        return round(min(scores), 2) if scores else 0.0
 
     def to_markdown(self) -> str:
         lines = [
-            f"# {self.doc_type.replace('_', ' ').title()}",
-            f"- **System:** {self.system_name} (`{self.system_id}`)",
-            f"- **Version:** v{self.version}",
-            f"- **Overall Freshness:** {self.overall_freshness:.2f}",
-            f"- **Generated At:** {self.generated_at.isoformat()}",
+            f"# {self.title}",
             "",
-            "> **Decision Support Only:** This draft requires human review "
-            "and does not constitute legal advice.",
+            f"System: {_md(self.system_name)} (`{self.system_id}`)  ",
+            f"Generated: {self.generated_at.isoformat(timespec='seconds')}  ",
+            f"Rule pack: {self.rulepack_version}  ",
+            f"Evidence freshness: {self.overall_freshness:.2f}",
+            "",
+            "> Draft generated from records in Annexa. It is decision support, "
+            "not legal advice, and must be reviewed before use.",
             "",
         ]
-        for sec in self.sections:
-            lines.append(f"## {sec.title} ({sec.article_ref})")
-            lines.append(f"_Freshness: {sec.freshness_score:.2f}_")
+        if self.gaps:
+            lines.append(f"**{len(self.gaps)} gap(s) to close before submission:**")
+            lines.extend(f"- {g}" for g in self.gaps)
             lines.append("")
-            lines.append(sec.body)
-            if sec.evidence_links:
-                refs = ", ".join(str(link.evidence_id) for link in sec.evidence_links)
-                lines.append(f"\n**Linked Evidence:** `{refs}`")
+        for section in self.sections:
+            lines.append(f"## {section.title}")
+            lines.append(f"_{section.reference}_")
+            lines.append("")
+            lines.append(section.body)
             lines.append("")
         return "\n".join(lines)
 
 
+def _iso(value: datetime | None) -> str:
+    return value.isoformat() if value else "n/a"
+
+
+def _md(value: str) -> str:
+    return value.replace("\n", " ").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def evidence_freshness(
+    evidence: EvidenceFact, now: datetime, stale_after_days: int, state: SystemState
+) -> float:
+    if evidence.last_recorded_at is None:
+        return 0.0
+    age_days = max(0.0, (now - evidence.last_recorded_at).total_seconds() / 86400)
+    score = max(0.0, 1.0 - age_days / stale_after_days)
+    if state == SystemState.STALE or not evidence.ledger_valid:
+        score = min(score, 0.5)
+    return round(score, 2)
+
+
 class ComplianceDocumentBuilder(ABC):
-    def build(self, ctx: DocumentContext) -> ComplianceDocument:
-        freshness = self._compute_freshness(
-            ctx.evidence, ctx.generated_at, ctx.stale_after_days, ctx.system.state
-        )
+    doc_type: str
+    title: str
+
+    def build(self, facts: DocumentFacts) -> ComplianceDocument:
         sections = [
-            self._build_overview_section(ctx, freshness),
-            *self._build_core_sections(ctx, freshness),
-            self._build_evidence_section(ctx, freshness),
+            self._identification(facts),
+            self._classification(facts),
+            *self._core_sections(facts),
+            self._obligations(facts),
+            self._monitoring(facts),
         ]
-        overall = round(sum(s.freshness_score for s in sections) / len(sections), 2)
         return ComplianceDocument(
-            doc_type=self.doc_type(),
-            system_id=ctx.system.id,
-            system_name=ctx.system.name,
-            version=ctx.version,
-            generated_at=ctx.generated_at,
+            doc_type=self.doc_type,
+            title=self.title,
+            system_name=facts.system.name,
+            system_id=str(facts.system.id),
+            generated_at=facts.generated_at,
+            rulepack_version=facts.rulepack_version,
             sections=tuple(sections),
-            overall_freshness=overall,
         )
 
     @abstractmethod
-    def doc_type(self) -> str: ...
+    def _core_sections(self, facts: DocumentFacts) -> list[DocumentSection]: ...
 
-    @abstractmethod
-    def _build_core_sections(
-        self, ctx: DocumentContext, freshness: float
-    ) -> list[DocumentSection]: ...
-
-    def _compute_freshness(
-        self,
-        links: Sequence[EvidenceLink],
-        now: datetime,
-        stale_after_days: int,
-        state: SystemState,
-    ) -> float:
-        if not links:
-            return 0.0
-        newest = max(link.recorded_at for link in links)
-        age_days = max(0.0, (now - newest).total_seconds() / 86400.0)
-        score = max(0.0, 1.0 - (age_days / stale_after_days))
-        if state == SystemState.STALE:
-            score = min(score, 0.5)
-        return round(score, 2)
-
-    def _build_overview_section(
-        self, ctx: DocumentContext, freshness: float
-    ) -> DocumentSection:
-        body = (
-            f"System '{ctx.system.name}' operates under role "
-            f"'{ctx.system.provider_role.value}' with risk classification "
-            f"'{ctx.system.risk_tier.value}' (state: '{ctx.system.state.value}').\n"
-            f"Intended purpose: {ctx.system.description}"
+    def _identification(self, facts: DocumentFacts) -> DocumentSection:
+        s = facts.system
+        gaps = () if s.description.strip() else ("Intended purpose is empty.",)
+        body = "\n".join(
+            [
+                f"- Name: {_md(s.name)}",
+                f"- Lifecycle state: {s.state.value}",
+                f"- Organisation's role: {s.provider_role.value}",
+                f"- Source repository: {s.repository or 'not linked'}",
+                "",
+                "Intended purpose as recorded:",
+                "",
+                f"> {_md(s.description) or NOT_EVIDENCED}",
+            ]
         )
         return DocumentSection(
-            title="System Identification & Intended Purpose",
-            article_ref="General",
+            title="System identification and intended purpose",
+            reference="Annex IV(1)",
             body=body,
-            evidence_links=ctx.evidence,
-            freshness_score=freshness,
+            freshness=None,
+            gaps=gaps,
         )
 
-    def _build_evidence_section(
-        self, ctx: DocumentContext, freshness: float
-    ) -> DocumentSection:
-        if not ctx.evidence:
-            body = "No runtime evidence linked yet."
-        else:
-            items = "\n".join(
-                f"- `{e.evidence_id}`: {e.summary} ({e.recorded_at.isoformat()})"
-                for e in ctx.evidence
+    def _classification(self, facts: DocumentFacts) -> DocumentSection:
+        a = facts.approval
+        if a is None:
+            return DocumentSection(
+                title="Risk classification",
+                reference="Article 6",
+                body=NOT_EVIDENCED,
+                freshness=None,
+                gaps=("No approved risk classification is recorded.",),
             )
-            body = f"Post-market telemetry & audit trail:\n{items}"
-        return DocumentSection(
-            title="Post-Market Monitoring Evidence",
-            article_ref="Article 72",
-            body=body,
-            evidence_links=ctx.evidence,
-            freshness_score=freshness,
+        body = "\n".join(
+            [
+                f"- Risk tier: {a.risk_tier}",
+                f"- Role: {a.provider_role}",
+                f"- Decided: {a.decided_at.date().isoformat()} "
+                f"under rule pack {a.rulepack_version}",
+                f"- Screening method: {a.method}"
+                + (" (reviewer overrode the proposal)" if a.overridden else ""),
+                "",
+                f"Screening rationale: {_md(a.justification)}",
+                "",
+                f"Reviewer's note: {_md(a.decision_note)}",
+            ]
         )
+        gaps = (
+            ("Classification predates the current rule pack.",)
+            if a.rulepack_version != facts.rulepack_version
+            else ()
+        )
+        return DocumentSection(
+            title="Risk classification",
+            reference="Article 6",
+            body=body,
+            freshness=None,
+            gaps=gaps,
+        )
+
+    def _obligations(self, facts: DocumentFacts) -> DocumentSection:
+        if not facts.obligations:
+            body = (
+                f"No obligations in rule pack {facts.rulepack_version} match this classification."
+            )
+        else:
+            rows = ["| Obligation | Article | Applies from |", "| --- | --- | --- |"]
+            rows.extend(
+                f"| {_md(o.title)} | {o.article} | {o.applies_from.isoformat()} |"
+                for o in facts.obligations
+            )
+            body = "\n".join(rows)
+        return DocumentSection(
+            title="Applicable obligations",
+            reference=f"Rule pack {facts.rulepack_version}",
+            body=body,
+            freshness=None,
+        )
+
+    def _monitoring(self, facts: DocumentFacts) -> DocumentSection:
+        e = facts.evidence
+        freshness = evidence_freshness(
+            e, facts.generated_at, facts.stale_after_days, facts.system.state
+        )
+        if e.entries == 0:
+            return DocumentSection(
+                title="Post-market monitoring evidence",
+                reference="Article 72",
+                body=NOT_EVIDENCED,
+                freshness=0.0,
+                gaps=("No runtime evidence has been recorded.",),
+            )
+        override_rate = e.human_overrides / e.entries
+        gaps: list[str] = []
+        if not e.ledger_valid:
+            gaps.append("The evidence ledger failed verification.")
+        if freshness < 0.5:
+            gaps.append("Runtime evidence is out of date.")
+        body = "\n".join(
+            [
+                f"- Recorded decisions: {e.entries}",
+                f"- Human overrides: {e.human_overrides} ({override_rate:.1%})",
+                f"- First record: {_iso(e.first_recorded_at)}",
+                f"- Latest record: {_iso(e.last_recorded_at)}",
+                f"- Ledger verification: {'passed' if e.ledger_valid else 'FAILED'}",
+                f"- Merkle root: `{e.merkle_root}`",
+            ]
+        )
+        return DocumentSection(
+            title="Post-market monitoring evidence",
+            reference="Article 72",
+            body=body,
+            freshness=freshness,
+            gaps=tuple(gaps),
+        )
+
+
+def _prompt_section(title: str, reference: str, questions: list[str]) -> DocumentSection:
+    body = "\n".join(f"- {q}" for q in questions)
+    return DocumentSection(
+        title=title,
+        reference=reference,
+        body=f"Complete from your own records:\n\n{body}",
+        freshness=None,
+        gaps=(f"{title} is not filled in.",),
+    )
 
 
 class AnnexIVTechnicalDocBuilder(ComplianceDocumentBuilder):
-    def doc_type(self) -> str:
-        return "annex_iv_technical_documentation"
+    doc_type = "annex_iv"
+    title = "Technical documentation (Annex IV) draft"
 
-    def _build_core_sections(
-        self, ctx: DocumentContext, freshness: float
-    ) -> list[DocumentSection]:
+    def _core_sections(self, facts: DocumentFacts) -> list[DocumentSection]:
         return [
-            DocumentSection(
-                title="Architecture, Design & Risk Management",
-                article_ref="Annex IV (2) & Article 9",
-                body=(
-                    f"Technical architecture and risk controls for "
-                    f"'{ctx.system.name}' covering data governance and accuracy."
-                ),
-                evidence_links=ctx.evidence,
-                freshness_score=freshness,
+            _prompt_section(
+                "Design and development",
+                "Annex IV(2)",
+                [
+                    "Methods and steps used to develop the system, including third-party models.",
+                    "Architecture, computational resources and key design choices.",
+                    "Data requirements, training data provenance and labelling.",
+                ],
             ),
-            DocumentSection(
-                title="Human Oversight Measures",
-                article_ref="Article 14",
-                body=(
-                    "Human-in-the-loop review and override controls are enforced "
-                    "before high-impact decisions take effect."
-                ),
-                evidence_links=ctx.evidence,
-                freshness_score=freshness,
+            _prompt_section(
+                "Risk management",
+                "Article 9",
+                [
+                    "Known and foreseeable risks to health, safety and fundamental rights.",
+                    "Measures adopted and residual risks.",
+                ],
+            ),
+            _prompt_section(
+                "Human oversight",
+                "Article 14",
+                [
+                    "Who can intervene, override or stop the system, and how.",
+                    "Training given to the people doing oversight.",
+                ],
             ),
         ]
 
 
 class Art27FriaBuilder(ComplianceDocumentBuilder):
-    def doc_type(self) -> str:
-        return "art_27_fria"
+    doc_type = "fria"
+    title = "Fundamental rights impact assessment (Article 27) draft"
 
-    def _build_core_sections(
-        self, ctx: DocumentContext, freshness: float
-    ) -> list[DocumentSection]:
+    def _core_sections(self, facts: DocumentFacts) -> list[DocumentSection]:
         return [
-            DocumentSection(
-                title="Fundamental Rights Impact Assessment",
-                article_ref="Article 27",
-                body=(
-                    f"Deployer assessment of affected groups, frequency of use, "
-                    f"and non-discrimination safeguards for '{ctx.system.name}'."
-                ),
-                evidence_links=ctx.evidence,
-                freshness_score=freshness,
-            )
+            _prompt_section(
+                "Deployment context",
+                "Article 27(1)(a)-(c)",
+                [
+                    "The deployer's processes in which the system is used.",
+                    "How often and for how long it is used.",
+                    "Categories of people and groups likely to be affected.",
+                ],
+            ),
+            _prompt_section(
+                "Risks and mitigations",
+                "Article 27(1)(d)-(f)",
+                [
+                    "Specific risks of harm to the affected groups.",
+                    "Human oversight measures and what happens if risks materialise.",
+                    "Complaint and redress mechanisms.",
+                ],
+            ),
         ]
 
 
 class Art50TransparencyBuilder(ComplianceDocumentBuilder):
-    def doc_type(self) -> str:
-        return "art_50_transparency_notice"
+    doc_type = "transparency_notice"
+    title = "Transparency notice (Article 50) draft"
 
-    def _build_core_sections(
-        self, ctx: DocumentContext, freshness: float
-    ) -> list[DocumentSection]:
+    def _core_sections(self, facts: DocumentFacts) -> list[DocumentSection]:
         return [
-            DocumentSection(
-                title="AI Interaction & Synthetic Content Notice",
-                article_ref="Article 50",
-                body=(
-                    f"End-users interacting with '{ctx.system.name}' are informed "
-                    f"clearly that outputs are generated or assisted by AI."
-                ),
-                evidence_links=ctx.evidence,
-                freshness_score=freshness,
+            _prompt_section(
+                "Notice to people",
+                "Article 50(1)-(4)",
+                [
+                    "Where and when people are told they are interacting with AI.",
+                    "How synthetic or manipulated content is marked or disclosed.",
+                    "Accessibility of the notice.",
+                ],
             )
         ]
+
+
+BUILDERS: dict[str, ComplianceDocumentBuilder] = {
+    b.doc_type: b
+    for b in (
+        AnnexIVTechnicalDocBuilder(),
+        Art27FriaBuilder(),
+        Art50TransparencyBuilder(),
+    )
+}

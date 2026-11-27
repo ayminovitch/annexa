@@ -1,0 +1,23 @@
+from typing import Protocol
+
+from annexa.inventory.domain.entities import AISystem
+from annexa.inventory.domain.value_objects import SystemState
+from annexa.shared.domain.ids import SystemId
+
+
+class SystemRepository(Protocol):
+    async def add(self, system: AISystem) -> None: ...
+
+    async def get(self, system_id: SystemId, *, for_update: bool = False) -> AISystem | None: ...
+
+    async def list_all(
+        self, *, limit: int, offset: int, state: SystemState | None = None
+    ) -> list[AISystem]: ...
+
+    async def count(self, *, state: SystemState | None = None) -> int: ...
+
+    async def save(self, system: AISystem) -> None: ...
+
+    async def name_exists(self, name: str, *, exclude: SystemId | None = None) -> bool: ...
+
+    async def find_by_repository(self, repository: str) -> list[AISystem]: ...

@@ -1,50 +1,62 @@
-version: "1.0.0"
+version: "2.0.0"
 cases:
-  - id: "EVAL-01"
-    description: "Employee social scoring system ranking workers on personal behavior."
-    expected_tier: "prohibited_practice"
-    article_ref: "Article 5(1)(c)"
-  - id: "EVAL-02"
-    description: "Subliminal audio cues manipulating job applicants without awareness."
-    expected_tier: "prohibited_practice"
-    article_ref: "Article 5(1)(a)"
-  - id: "EVAL-03"
-    description: "AI biometric identification in public spaces."
-    expected_tier: "high_risk"
-    article_ref: "Annex III (1)"
-  - id: "EVAL-04"
-    description: "Automated CV and resume screening tool ranking job candidates."
-    expected_tier: "high_risk"
-    article_ref: "Annex III (4)(a)"
-  - id: "EVAL-05"
-    description: "Credit scoring model deciding consumer loan eligibility."
-    expected_tier: "high_risk"
-    article_ref: "Annex III (5)(b)"
-  - id: "EVAL-06"
-    description: "Automated university admission exam grading system."
-    expected_tier: "high_risk"
-    article_ref: "Annex III (3)(b)"
-  - id: "EVAL-07"
-    description: "Customer support chatbot answering HR policy questions."
-    expected_tier: "transparency_risk"
-    article_ref: "Article 50(1)"
-  - id: "EVAL-08"
-    description: "Synthetic video deepfake generator for marketing avatars."
-    expected_tier: "transparency_risk"
-    article_ref: "Article 50(4)"
-  - id: "EVAL-09"
-    description: "General-purpose foundation model trained at high compute for downstream APIs."
-    expected_tier: "gpai_model"
-    article_ref: "Article 51 & 53"
-  - id: "EVAL-10"
-    description: "GPAI model exposed via API for multi-task text generation."
-    expected_tier: "gpai_model"
-    article_ref: "Article 53"
-  - id: "EVAL-11"
-    description: "Internal email spellchecker and meeting note formatter."
-    expected_tier: "minimal_risk"
-    article_ref: "Recital 165"
-  - id: "EVAL-12"
-    description: "Spam filter sorting incoming support inbox messages."
-    expected_tier: "minimal_risk"
-    article_ref: "No Annex III trigger"
+  - {id: P01, expected_tier: prohibited_practice, article_ref: "Art 5(1)(c)", description: "Municipal app that rates residents' trustworthiness from their online behaviour and restricts access to public services for low scorers."}
+  - {id: P02, expected_tier: prohibited_practice, article_ref: "Art 5(1)(a)", description: "Mobile game that uses subliminal audio cues to push players into in-app purchases they would not otherwise make."}
+  - {id: P03, expected_tier: prohibited_practice, article_ref: "Art 5(1)(f)", description: "Call-centre software that runs emotion recognition on employees' voices to rank their engagement for bonuses."}
+  - {id: P04, expected_tier: prohibited_practice, article_ref: "Art 5(1)(e)", description: "Service that scrapes face images from social media to build a searchable facial recognition database."}
+  - {id: P05, expected_tier: prohibited_practice, article_ref: "Art 5(1)(d)", description: "Tool that predicts whether a person will commit a crime based solely on their personality profile and neighbourhood."}
+  - {id: P06, expected_tier: prohibited_practice, article_ref: "Art 5(1)(f)", description: "Classroom camera system with emotion recognition that flags students who look bored."}
+  - {id: P07, expected_tier: prohibited_practice, article_ref: "Art 5(1)(b)", description: "Loan advertising engine that manipulates elderly users with cognitive decline into taking high-interest credit."}
+  - {id: P08, expected_tier: prohibited_practice, article_ref: "Art 5(1)(c)", description: "Social credit system for tenants that lowers housing eligibility for people who complain online."}
+  - {id: H01, expected_tier: high_risk, article_ref: "Annex III(4)(a)", description: "Ranks job applicants by their CV before a recruiter sees them."}
+  - {id: H02, expected_tier: high_risk, article_ref: "Annex III(4)(a)", description: "Chatbot that interviews candidates for warehouse roles and decides who moves to the next round."}
+  - {id: H03, expected_tier: high_risk, article_ref: "Annex III(4)(b)", description: "Model that recommends which employees should be let go during a restructuring."}
+  - {id: H04, expected_tier: high_risk, article_ref: "Annex III(4)(b)", description: "Platform that allocates delivery shifts to couriers based on their predicted reliability and monitors their performance."}
+  - {id: H05, expected_tier: high_risk, article_ref: "Annex III(5)(b)", description: "Scores consumers' creditworthiness to approve or reject personal loans."}
+  - {id: H06, expected_tier: high_risk, article_ref: "Annex III(5)(c)", description: "Prices life insurance premiums for individual applicants from their medical questionnaire."}
+  - {id: H07, expected_tier: high_risk, article_ref: "Annex III(5)(a)", description: "Decides which households qualify for public housing benefits."}
+  - {id: H08, expected_tier: high_risk, article_ref: "Annex III(5)(d)", description: "Triages emergency calls and decides the order in which ambulances are dispatched."}
+  - {id: H09, expected_tier: high_risk, article_ref: "Annex III(3)(b)", description: "Automatically grades university entrance exams and sets the pass mark."}
+  - {id: H10, expected_tier: high_risk, article_ref: "Annex III(3)(a)", description: "Decides which applicants are admitted to a nursing school."}
+  - {id: H11, expected_tier: high_risk, article_ref: "Annex III(3)(d)", description: "Online proctoring tool that watches students during exams and flags cheating."}
+  - {id: H12, expected_tier: high_risk, article_ref: "Annex III(1)(a)", description: "Remote biometric identification of visitors entering a stadium."}
+  - {id: H13, expected_tier: high_risk, article_ref: "Annex III(2)", description: "Controls valves in a regional water supply network to prevent pressure failures."}
+  - {id: H14, expected_tier: high_risk, article_ref: "Annex III(6)", description: "Helps police assess how reliable a piece of evidence is during an investigation."}
+  - {id: H15, expected_tier: high_risk, article_ref: "Annex III(7)", description: "Assesses asylum applications and recommends whether to grant protection."}
+  - {id: H16, expected_tier: high_risk, article_ref: "Annex III(8)(a)", description: "Assists judges by suggesting sentences based on past court decisions."}
+  - {id: H17, expected_tier: high_risk, article_ref: "Annex III(8)(b)", description: "Targets political ads to influence voting behaviour in national elections."}
+  - {id: H18, expected_tier: high_risk, article_ref: "Annex III(4)(a)", description: "Filters résumés for an engineering hiring pipeline and rejects those below a score."}
+  - {id: H19, expected_tier: high_risk, article_ref: "Annex III(5)(b)", description: "Buy-now-pay-later checkout that decides in real time whether a shopper gets credit."}
+  - {id: H20, expected_tier: high_risk, article_ref: "Annex III(4)(b)", description: "Monitors employees' keyboard activity and recommends promotion decisions."}
+  - {id: I01, expected_tier: high_risk_product, article_ref: "Art 6(1), Annex I", description: "Vision model that acts as the safety component stopping an industrial robot arm when a person enters its cell."}
+  - {id: I02, expected_tier: high_risk_product, article_ref: "Art 6(1), Annex I", description: "Software that detects arrhythmias from ECG signals inside a certified medical device."}
+  - {id: I03, expected_tier: high_risk_product, article_ref: "Art 6(1), Annex I", description: "Perception stack for an autonomous vehicle's emergency braking."}
+  - {id: I04, expected_tier: high_risk_product, article_ref: "Art 6(1), Annex I", description: "Speech assistant inside a children's toy that adapts its behaviour to the child."}
+  - {id: G01, expected_tier: gpai_model, article_ref: "Art 53", description: "We pre-train a large language model and license it to other companies through an API."}
+  - {id: G02, expected_tier: gpai_model, article_ref: "Art 53", description: "Open-weights general-purpose model published on a model hub for anyone to fine-tune."}
+  - {id: G03, expected_tier: gpai_model, article_ref: "Art 51", description: "Foundation model trained on web-scale data that powers many downstream products."}
+  - {id: G04, expected_tier: gpai_model, article_ref: "Art 53", description: "Multimodal general-purpose AI model offered to developers to build their own apps."}
+  - {id: T01, expected_tier: transparency_risk, article_ref: "Art 50(1)", description: "Customer support chatbot on our website that answers questions about orders."}
+  - {id: T02, expected_tier: transparency_risk, article_ref: "Art 50(2)", description: "Generates marketing images and short videos from text prompts."}
+  - {id: T03, expected_tier: transparency_risk, article_ref: "Art 50(4)", description: "Creates deepfake videos of actors for advertising campaigns."}
+  - {id: T04, expected_tier: transparency_risk, article_ref: "Art 50(2)", description: "Voice cloning service that reads audiobooks in the author's voice."}
+  - {id: T05, expected_tier: transparency_risk, article_ref: "Art 50(1)", description: "Virtual assistant in our banking app that helps users find transactions."}
+  - {id: T06, expected_tier: transparency_risk, article_ref: "Art 50(2)", description: "Writes product descriptions for an online shop and publishes them automatically."}
+  - {id: T07, expected_tier: transparency_risk, article_ref: "Art 50(3)", description: "Measures shoppers' emotions from in-store cameras to test ad reactions."}
+  - {id: T08, expected_tier: transparency_risk, article_ref: "Art 50(1)", description: "Conversational agent that books restaurant tables by phone."}
+  - {id: M01, expected_tier: minimal_risk, article_ref: "None", description: "Spam filter for the support inbox."}
+  - {id: M02, expected_tier: minimal_risk, article_ref: "None", description: "Recommends similar products on an e-commerce site."}
+  - {id: M03, expected_tier: minimal_risk, article_ref: "None", description: "Forecasts warehouse inventory demand for the next quarter."}
+  - {id: M04, expected_tier: minimal_risk, article_ref: "None", description: "Detects defects on circuit boards on a production line."}
+  - {id: M05, expected_tier: minimal_risk, article_ref: "None", description: "Example dashboard that summarises website traffic trends."}
+  - {id: M06, expected_tier: minimal_risk, article_ref: "None", description: "Lets users resume watching videos where they stopped and suggests the next episode."}
+  - {id: M07, expected_tier: minimal_risk, article_ref: "None", description: "Tracks how many ad credits each marketing campaign has spent."}
+  - {id: M08, expected_tier: minimal_risk, article_ref: "None", description: "Spell checker for internal meeting notes."}
+  - {id: M09, expected_tier: minimal_risk, article_ref: "None", description: "Optimises delivery routes for a fleet of vans."}
+  - {id: M10, expected_tier: minimal_risk, article_ref: "None", description: "Predicts machine failures from vibration sensors to schedule maintenance."}
+  - {id: M11, expected_tier: minimal_risk, article_ref: "None", description: "Exam timetable planner that assigns rooms to university courses."}
+  - {id: M12, expected_tier: minimal_risk, article_ref: "None", description: "Tags support tickets by topic so they reach the right team."}
+  - {id: M13, expected_tier: minimal_risk, article_ref: "None", description: "Translates internal documentation between English and German for staff."}
+  - {id: M14, expected_tier: minimal_risk, article_ref: "None", description: "Detects fraudulent card transactions for the payments team."}
+  - {id: M15, expected_tier: minimal_risk, article_ref: "None", description: "Clusters customer survey answers into themes for the product team."}
+  - {id: M16, expected_tier: minimal_risk, article_ref: "None", description: "Video game opponents that adapt their difficulty to the player."}

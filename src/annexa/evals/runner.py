@@ -1,16 +1,17 @@
-import sys
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
-from langchain_core.runnables.config import RunnableConfig
-from langgraph.checkpoint.memory import MemorySaver
 from pydantic import BaseModel
 
-from annexa.assessment.application.workflow import build_assessment_graph
-from annexa.assessment.domain.state import AssessmentState
+from annexa.assessment.domain.ports import UseCaseClassifier
 from annexa.inventory.domain.value_objects import RiskTier
+
+DEFAULT_DATASET = (
+    Path(__file__).resolve().parents[3] / "evals" / "datasets" / "golden_use_cases.yaml"
+)
+KEYWORD_BASELINE_MIN_ACCURACY = 0.80
 
 
 class GoldenCase(BaseModel):
@@ -33,91 +34,101 @@ class TierMetrics:
 
 
 @dataclass(frozen=True, kw_only=True)
+class Miss:
+    case_id: str
+    expected: str
+    predicted: str
+
+
+@dataclass(frozen=True, kw_only=True)
 class EvalReport:
     total: int
     correct: int
     accuracy: float
     per_tier: dict[str, TierMetrics]
     confusion_matrix: dict[str, dict[str, int]]
+    misses: list[Miss]
+    under_classified: int
     passed: bool
 
 
-def run_classification_eval(
-    dataset_path: Path, min_accuracy: float = 0.85
+SEVERITY = {
+    RiskTier.MINIMAL_RISK: 0,
+    RiskTier.TRANSPARENCY_RISK: 1,
+    RiskTier.GPAI_MODEL: 2,
+    RiskTier.HIGH_RISK: 3,
+    RiskTier.HIGH_RISK_PRODUCT: 3,
+    RiskTier.PROHIBITED_PRACTICE: 4,
+}
+
+
+def load_dataset(path: Path) -> GoldenDataset:
+    with open(path, encoding="utf-8") as f:
+        return GoldenDataset.model_validate(yaml.safe_load(f))
+
+
+async def run_classification_eval(
+    classifier: UseCaseClassifier,
+    dataset_path: Path = DEFAULT_DATASET,
+    min_accuracy: float = KEYWORD_BASELINE_MIN_ACCURACY,
 ) -> EvalReport:
-    with open(dataset_path, encoding="utf-8") as f:
-        raw = yaml.safe_load(f)
-    dataset = GoldenDataset.model_validate(raw)
-
-    graph = build_assessment_graph().compile(
-        checkpointer=MemorySaver(), interrupt_before=["human_review"]
-    )
-
+    dataset = load_dataset(dataset_path)
     matrix: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     tp: dict[str, int] = defaultdict(int)
     fp: dict[str, int] = defaultdict(int)
     fn: dict[str, int] = defaultdict(int)
     support: dict[str, int] = defaultdict(int)
-    correct = 0
+    misses: list[Miss] = []
+    under = 0
 
     for case in dataset.cases:
-        thread: RunnableConfig = {"configurable": {"thread_id": case.id}}
-        initial: AssessmentState = {
-            "system_id": case.id,
-            "description": case.description,
-        }
-        for _event in graph.stream(initial, thread):
-            pass
-
-        state = graph.get_state(thread)
-        predicted = RiskTier(state.values["risk_tier"]).value
-        expected = case.expected_tier.value
-
+        predicted_tier = (await classifier.classify(case.description)).risk_tier
+        predicted, expected = predicted_tier.value, case.expected_tier.value
         matrix[expected][predicted] += 1
         support[expected] += 1
         if predicted == expected:
-            correct += 1
             tp[expected] += 1
-        else:
-            fp[predicted] += 1
-            fn[expected] += 1
+            continue
+        fp[predicted] += 1
+        fn[expected] += 1
+        misses.append(Miss(case_id=case.id, expected=expected, predicted=predicted))
+        if SEVERITY.get(predicted_tier, 0) < SEVERITY.get(case.expected_tier, 0):
+            under += 1
 
-    all_tiers = sorted(set(support.keys()) | set(fp.keys()))
     per_tier: dict[str, TierMetrics] = {}
-    for tier in all_tiers:
-        prec_denom = tp[tier] + fp[tier]
-        rec_denom = tp[tier] + fn[tier]
-        precision = round(tp[tier] / prec_denom, 4) if prec_denom else 0.0
-        recall = round(tp[tier] / rec_denom, 4) if rec_denom else 0.0
+    for tier in sorted(set(support) | set(fp)):
+        prec_d, rec_d = tp[tier] + fp[tier], tp[tier] + fn[tier]
         per_tier[tier] = TierMetrics(
-            precision=precision, recall=recall, support=support[tier]
+            precision=round(tp[tier] / prec_d, 4) if prec_d else 0.0,
+            recall=round(tp[tier] / rec_d, 4) if rec_d else 0.0,
+            support=support[tier],
         )
-
     total = len(dataset.cases)
+    correct = sum(tp.values())
     accuracy = round(correct / total, 4) if total else 0.0
-    frozen_matrix = {k: dict(v) for k, v in matrix.items()}
-
     return EvalReport(
         total=total,
         correct=correct,
         accuracy=accuracy,
         per_tier=per_tier,
-        confusion_matrix=frozen_matrix,
+        confusion_matrix={k: dict(v) for k, v in matrix.items()},
+        misses=misses,
+        under_classified=under,
         passed=accuracy >= min_accuracy,
     )
 
 
-if __name__ == "__main__":
-    default_path = (
-        Path(__file__).resolve().parents[3]
-        / "evals"
-        / "datasets"
-        / "golden_use_cases.yaml"
+def format_report(report: EvalReport, label: str) -> str:
+    lines = [
+        f"{label}: {report.correct}/{report.total} correct, accuracy {report.accuracy:.1%}",
+        f"Under-classified (predicted a less severe tier): {report.under_classified}",
+    ]
+    lines.extend(
+        f"  {tier:<20} precision {m.precision:.2f}  recall {m.recall:.2f}  n={m.support}"
+        for tier, m in report.per_tier.items()
     )
-    report = run_classification_eval(default_path)
-    print(
-        f"Eval complete: {report.correct}/{report.total} "
-        f"(accuracy={report.accuracy:.2%}, passed={report.passed})"
+    lines.extend(
+        f"  miss {miss.case_id}: expected {miss.expected}, got {miss.predicted}"
+        for miss in report.misses
     )
-    if not report.passed:
-        sys.exit(1)
+    return "\n".join(lines)

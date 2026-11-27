@@ -1,11 +1,13 @@
 [project]
 name = "annexa-sdk"
-version = "0.1.0"
-description = "Telemetry and Evidence SDK for EU AI Act Compliance"
+version = "0.2.0"
+description = "Trace LLM calls with PII redaction and record tamper-evident evidence in Annexa"
 readme = "README.md"
 requires-python = ">=3.13"
+license = "Apache-2.0"
 dependencies = [
-    "opentelemetry-api>=1.27.0"
+    "opentelemetry-api>=1.27.0",
+    "httpx>=0.27.2",
 ]
 
 [tool.hatch.build.targets.wheel]

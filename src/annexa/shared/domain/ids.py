@@ -7,8 +7,10 @@ SystemId = NewType("SystemId", uuid.UUID)
 ChunkId = NewType("ChunkId", uuid.UUID)
 EvidenceId = NewType("EvidenceId", uuid.UUID)
 OutboxId = NewType("OutboxId", uuid.UUID)
+ApiKeyId = NewType("ApiKeyId", uuid.UUID)
+AssessmentId = NewType("AssessmentId", uuid.UUID)
+NotificationTargetId = NewType("NotificationTargetId", uuid.UUID)
 
 
 def generate_uuid() -> uuid.UUID:
-    """Generate a standard UUIDv4"""
     return uuid.uuid4()

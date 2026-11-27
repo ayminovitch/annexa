@@ -1,131 +1,161 @@
-import hashlib
-import hmac
+import re
+import uuid
+from datetime import datetime
+from typing import Any
 
 import httpx
+import structlog
+from sqlalchemy import ForeignKey, String, select
+from sqlalchemy.dialects.postgresql import JSONB, insert
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Mapped, mapped_column
 
 from annexa.drift.application.service import (
-    AISystemStore,
-    DriftAlertPublisher,
-    DriftBaselineStore,
-    GitHubReporter,
+    BaselineStore,
+    DeliveryLog,
+    PullRequestReporter,
 )
-from annexa.drift.domain.bom import BomDiff, BomSnapshot
-from annexa.inventory.domain.entities import AISystem
-from annexa.shared.domain.exceptions import DomainError
-from annexa.shared.domain.ids import SystemId, TenantId
+from annexa.drift.domain.bom import BomSnapshot
+from annexa.shared.domain.ids import TenantId
+from annexa.shared.domain.time import Clock
+from annexa.shared.infrastructure.database import Base, TenantScoped
+
+logger = structlog.get_logger()
+
+REPOSITORY_PATTERN = re.compile(r"^(?!\.)[A-Za-z0-9_.-]{1,100}/(?!\.)[A-Za-z0-9_.-]{1,100}$")
 
 
-class InvalidWebhookSignatureError(DomainError):
-    def __init__(self) -> None:
-        super().__init__(
-            code="INVALID_WEBHOOK_SIGNATURE",
-            title="Invalid Webhook Signature",
-            detail="GitHub webhook signature verification failed.",
-            status=401,
+class DriftBaselineModel(Base):
+    __tablename__ = "drift_baselines"
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    repository: Mapped[str] = mapped_column(String(200), primary_key=True)
+    bom: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    commit_sha: Mapped[str] = mapped_column(String(64))
+    updated_at: Mapped[datetime] = mapped_column()
+
+
+class WebhookDeliveryModel(Base):
+    __tablename__ = "webhook_deliveries"
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    delivery_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    received_at: Mapped[datetime] = mapped_column()
+
+
+class SqlAlchemyBaselineStore(TenantScoped, BaselineStore):
+    def __init__(self, session: AsyncSession, tenant_id: TenantId | None, clock: Clock) -> None:
+        super().__init__(session, tenant_id)
+        self._clock = clock
+
+    async def get(self, repository: str) -> BomSnapshot | None:
+        result = await self._session.execute(
+            self._scope(
+                select(DriftBaselineModel.bom).where(
+                    DriftBaselineModel.repository == repository.lower()
+                ),
+                DriftBaselineModel.tenant_id,
+            )
+        )
+        bom = result.scalar_one_or_none()
+        return BomSnapshot.from_cyclonedx(bom) if bom is not None else None
+
+    async def put(
+        self, tenant_id: TenantId, repository: str, bom: BomSnapshot, commit_sha: str
+    ) -> None:
+        values = {
+            "tenant_id": tenant_id,
+            "repository": repository.lower(),
+            "bom": bom.to_cyclonedx(),
+            "commit_sha": commit_sha,
+            "updated_at": self._clock.now(),
+        }
+        stmt = insert(DriftBaselineModel).values(**values)
+        await self._session.execute(
+            stmt.on_conflict_do_update(
+                index_elements=["tenant_id", "repository"],
+                set_={k: stmt.excluded[k] for k in ("bom", "commit_sha", "updated_at")},
+            )
         )
 
 
-class PayloadTooLargeError(DomainError):
-    def __init__(self, max_bytes: int) -> None:
-        super().__init__(
-            code="PAYLOAD_TOO_LARGE",
-            title="Payload Too Large",
-            detail=f"Webhook payload exceeds {max_bytes} byte limit.",
-            status=413,
+class SqlAlchemyDeliveryLog(DeliveryLog):
+    def __init__(self, session: AsyncSession, clock: Clock) -> None:
+        self._session = session
+        self._clock = clock
+
+    async def record(self, tenant_id: TenantId, delivery_id: str) -> bool:
+        result = await self._session.execute(
+            insert(WebhookDeliveryModel)
+            .values(
+                tenant_id=tenant_id,
+                delivery_id=delivery_id,
+                received_at=self._clock.now(),
+            )
+            .on_conflict_do_nothing()
+            .returning(WebhookDeliveryModel.delivery_id)
         )
+        return result.first() is not None
 
 
-def verify_github_signature(
-    payload: bytes, signature_256: str | None, secret: str
-) -> bool:
-    if not signature_256 or not signature_256.startswith("sha256=") or not secret:
-        return False
-
-    digest = hmac.new(secret.encode("utf-8"), payload, hashlib.sha256).hexdigest()
-    expected = f"sha256={digest}"
-    return hmac.compare_digest(expected, signature_256)
-
-
-class GitHubApiReporter(GitHubReporter):
-    def __init__(self, token: str = "", timeout_seconds: float = 5.0) -> None:
+class GitHubPullRequestReporter(PullRequestReporter):
+    def __init__(
+        self,
+        token: str | None,
+        api_url: str = "https://api.github.com",
+        timeout_seconds: float = 10.0,
+    ) -> None:
         self._token = token
+        self._api_url = api_url.rstrip("/")
         self._timeout = timeout_seconds
 
-    async def post_pr_impact(
+    async def report(
         self,
         *,
-        repo: str,
+        repository: str,
         pr_number: int,
         head_sha: str,
-        comment_body: str,
+        comment: str,
         has_drift: bool,
     ) -> None:
         if not self._token:
+            logger.info("pull_request_report_skipped", reason="GITHUB_TOKEN not set")
             return
-
+        if not REPOSITORY_PATTERN.match(repository) or not re.fullmatch(
+            r"[0-9a-f]{7,64}", head_sha
+        ):
+            raise ValueError("Invalid repository or commit SHA")
         headers = {
             "Authorization": f"Bearer {self._token}",
             "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
         }
-        comment_url = f"https://api.github.com/repos/{repo}/issues/{pr_number}/comments"
-        check_url = f"https://api.github.com/repos/{repo}/check-runs"
-        conclusion = "action_required" if has_drift else "success"
-
-        async with httpx.AsyncClient(timeout=self._timeout) as client:
-            res_comment = await client.post(
-                comment_url, headers=headers, json={"body": comment_body}
+        async with httpx.AsyncClient(
+            base_url=self._api_url, timeout=self._timeout, headers=headers
+        ) as client:
+            response = await client.post(
+                f"/repos/{repository}/issues/{pr_number}/comments",
+                json={"body": comment},
             )
-            res_comment.raise_for_status()
-
-            res_check = await client.post(
-                check_url,
-                headers=headers,
+            response.raise_for_status()
+            check = await client.post(
+                f"/repos/{repository}/check-runs",
                 json={
-                    "name": "Annexa AI Act Compliance",
+                    "name": "Annexa AI Act compliance",
                     "head_sha": head_sha,
                     "status": "completed",
-                    "conclusion": conclusion,
-                    "output": {
-                        "title": "AI-BOM Drift Check",
-                        "summary": comment_body,
-                    },
+                    "conclusion": "action_required" if has_drift else "success",
+                    "output": {"title": "AI-BOM drift check", "summary": comment},
                 },
             )
-            res_check.raise_for_status()
-
-
-class InMemoryDriftStores(DriftBaselineStore, AISystemStore, DriftAlertPublisher):
-    def __init__(self) -> None:
-        self.baselines: dict[tuple[TenantId, str], BomSnapshot] = {}
-        self.systems: dict[tuple[TenantId, SystemId], AISystem] = {}
-        self.alerts: list[dict[str, object]] = []
-
-    async def get_baseline(self, tenant_id: TenantId, repo: str) -> BomSnapshot | None:
-        return self.baselines.get((tenant_id, repo))
-
-    async def get_by_id(
-        self, tenant_id: TenantId, system_id: SystemId
-    ) -> AISystem | None:
-        return self.systems.get((tenant_id, system_id))
-
-    async def save(self, system: AISystem) -> None:
-        self.systems[(system.tenant_id, system.id)] = system
-
-    async def publish_drift_alert(
-        self,
-        *,
-        tenant_id: TenantId,
-        system_id: SystemId,
-        repo: str,
-        pr_number: int,
-        diff: BomDiff,
-    ) -> None:
-        self.alerts.append(
-            {
-                "tenant_id": str(tenant_id),
-                "system_id": str(system_id),
-                "repo": repo,
-                "pr_number": pr_number,
-                "added": [c.name for c in diff.added],
-            }
-        )
+            if check.status_code == 403:
+                logger.info(
+                    "check_run_skipped",
+                    reason="token cannot create check runs; use a GitHub App token",
+                )
+            else:
+                check.raise_for_status()

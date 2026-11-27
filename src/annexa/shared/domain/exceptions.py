@@ -1,17 +1,59 @@
 class DomainError(Exception):
-    def __init__(self, code: str, title: str, detail: str, status: int = 400) -> None:
+    code: str = "DOMAIN_ERROR"
+    title: str = "Domain rule violated"
+
+    def __init__(self, detail: str, *, code: str | None = None, title: str | None = None) -> None:
         super().__init__(detail)
-        self.code = code
-        self.title = title
-        self.status = status
         self.detail = detail
+        if code is not None:
+            self.code = code
+        if title is not None:
+            self.title = title
 
 
-class ResourceNotFoundError(DomainError):
+class NotFoundError(DomainError):
+    code = "RESOURCE_NOT_FOUND"
+    title = "Resource not found"
+
+
+class ConflictError(DomainError):
+    code = "CONFLICT"
+    title = "Conflict with current state"
+
+
+class InvalidInputError(DomainError):
+    code = "INVALID_INPUT"
+    title = "Invalid input"
+
+
+class AuthenticationError(DomainError):
+    code = "UNAUTHORIZED"
+    title = "Authentication failed"
+
+
+class PermissionDeniedError(DomainError):
+    code = "FORBIDDEN"
+    title = "Permission denied"
+
+
+class PayloadTooLargeError(DomainError):
+    code = "PAYLOAD_TOO_LARGE"
+    title = "Payload too large"
+
+
+class ServiceMisconfiguredError(DomainError):
+    code = "SERVICE_MISCONFIGURED"
+    title = "Service misconfigured"
+
+
+class ResourceNotFoundError(NotFoundError):
     def __init__(self, resource_type: str, resource_id: str) -> None:
         super().__init__(
-            code="RESOURCE_NOT_FOUND",
+            f"The {resource_type.lower()} with id {resource_id} does not exist",
             title=f"{resource_type} not found",
-            detail=f"The {resource_type.lower()} with id {resource_id} does not exist",
-            status=404,
         )
+
+
+class RateLimitedError(DomainError):
+    code = "RATE_LIMITED"
+    title = "Too many requests"

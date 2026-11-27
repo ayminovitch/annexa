@@ -1,7 +1,8 @@
 [project]
 name = "annexa"
-version = "0.1.0"
-description = "EU AI Act Compliance-as-Code Platform"
+version = "0.2.0"
+description = "EU AI Act compliance as code"
+license = "Apache-2.0"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
@@ -24,8 +25,15 @@ dependencies = [
     "redis>=7.1.0",
     "mcp>=2.3.0",
     "jinja2>=3.1.6",
-    "python-multipart>=0.0.33"
+    "python-multipart>=0.0.33",
+    "cryptography>=44.0.0",
+    "typer>=0.12.3",
+    "anyio>=4.6.0",
+    "annexa-scanner",
 ]
+
+[project.scripts]
+annexa-admin = "annexa.entrypoints.cli:app"
 
 [tool.uv.workspace]
 members = ["packages/*"]
@@ -43,8 +51,8 @@ dev = [
     "pytest-asyncio>=0.24.0",
     "respx>=0.23.0",
     "celery-types>=0.26.0",
-    "annexa-scanner",
     "annexa-sdk",
+    "pytest-cov>=6.0.0",
     "types-PyYAML>=6.0.12.20240911"
 ]
 
@@ -55,20 +63,30 @@ build-backend = "hatchling.build"
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
-addopts = "-v"
+addopts = "-ra --strict-markers"
+markers = ["postgres: needs a PostgreSQL database with pgvector (TEST_DATABASE_URL)"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 
 [tool.mypy]
 strict = true
+plugins = ["pydantic.mypy"]
 mypy_path = "src"
 explicit_package_bases = true
 warn_unreachable = true
 files = ["src", "tests", "packages/annexa-scanner/src", "packages/annexa-sdk/src"]
 
+[[tool.mypy.overrides]]
+module = ["tests.*"]
+disable_error_code = ["comparison-overlap", "unreachable"]
+
+[[tool.mypy.overrides]]
+module = ["asyncpg", "asyncpg.*"]
+ignore_missing_imports = true
+
 [tool.ruff]
 target-version = "py313"
-line-length = 88
+line-length = 100
 src = ["src", "tests", "packages/annexa-scanner/src", "packages/annexa-sdk/src"]
 
 [tool.ruff.lint]
@@ -83,19 +101,37 @@ extend-immutable-calls = [
 
 [tool.importlinter]
 root_package = "annexa"
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "Hexagonal Architecture with Shared Kernel"
+name = "Hexagonal layers"
 type = "layers"
 layers = [
     "annexa.entrypoints",
-    "annexa.identity.infrastructure | annexa.regulation.infrastructure | annexa.evidence.infrastructure | annexa.notifications.infrastructure | annexa.drift.infrastructure",
+    "annexa.identity.infrastructure | annexa.inventory.infrastructure | annexa.assessment.infrastructure | annexa.regulation.infrastructure | annexa.evidence.infrastructure | annexa.notifications.infrastructure | annexa.drift.infrastructure",
     "annexa.shared.infrastructure",
     "annexa.config",
     "annexa.evals",
+    "annexa.documents.application",
     "annexa.identity.application | annexa.regulation.application | annexa.rules.application | annexa.assessment.application | annexa.evidence.application | annexa.notifications.application | annexa.drift.application",
     "annexa.shared.application",
     "annexa.rules.domain | annexa.assessment.domain | annexa.documents.domain",
     "annexa.identity.domain | annexa.inventory.domain | annexa.regulation.domain | annexa.evidence.domain | annexa.notifications.domain | annexa.drift.domain",
     "annexa.shared.domain",
 ]
+
+[[tool.importlinter.contracts]]
+name = "Domain stays free of frameworks"
+type = "forbidden"
+source_modules = [
+    "annexa.shared.domain",
+    "annexa.identity.domain",
+    "annexa.inventory.domain",
+    "annexa.assessment.domain",
+    "annexa.regulation.domain",
+    "annexa.evidence.domain",
+    "annexa.notifications.domain",
+    "annexa.drift.domain",
+    "annexa.documents.domain",
+]
+forbidden_modules = ["fastapi", "sqlalchemy", "httpx", "celery", "redis", "google", "langgraph"]
