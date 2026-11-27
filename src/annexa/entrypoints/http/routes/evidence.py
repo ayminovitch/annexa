@@ -62,10 +62,28 @@ class IngestEvidenceResponse(EvidenceOut):
 class VerifyLedgerResponse(BaseModel):
     valid: bool
     entry_count: int
+    first_sequence: int
     merkle_root: str
     head_hash: str
     broken_at_sequence: int | None
     reason: str | None
+    checkpoints_verified: int
+    checkpoint_failures: list[str]
+
+
+class CheckpointOut(BaseModel):
+    sequence_no: int
+    head_hash: str
+    merkle_root: str
+    created_at: datetime
+    key_id: str
+    signature: str
+
+
+class LedgerKeyOut(BaseModel):
+    algorithm: str
+    key_id: str
+    public_key: str
 
 
 @router.post(
@@ -119,12 +137,42 @@ async def list_evidence(
 async def verify_ledger(
     system_id: uuid.UUID, principal: PrincipalDep, container: ContainerDep
 ) -> VerifyLedgerResponse:
-    result = await container.evidence.verify(principal, SystemId(system_id))
+    report = await container.evidence.verify(principal, SystemId(system_id))
     return VerifyLedgerResponse(
-        valid=result.valid,
-        entry_count=result.entry_count,
-        merkle_root=result.merkle_root,
-        head_hash=result.head_hash,
-        broken_at_sequence=result.broken_at_sequence,
-        reason=result.reason,
+        valid=report.valid,
+        entry_count=report.chain.entry_count,
+        first_sequence=report.first_sequence,
+        merkle_root=report.chain.merkle_root,
+        head_hash=report.chain.head_hash,
+        broken_at_sequence=report.chain.broken_at_sequence,
+        reason=report.chain.reason,
+        checkpoints_verified=report.checkpoints_verified,
+        checkpoint_failures=report.checkpoint_failures,
+    )
+
+
+@router.get("/systems/{system_id}/ledger/checkpoints", response_model=list[CheckpointOut])
+async def ledger_checkpoints(
+    system_id: uuid.UUID, principal: PrincipalDep, container: ContainerDep
+) -> list[CheckpointOut]:
+    items = await container.evidence.checkpoints(principal, SystemId(system_id))
+    return [
+        CheckpointOut(
+            sequence_no=c.sequence_no,
+            head_hash=c.head_hash,
+            merkle_root=c.merkle_root,
+            created_at=c.created_at,
+            key_id=c.key_id,
+            signature=c.signature,
+        )
+        for c in items
+    ]
+
+
+@router.get("/.well-known/annexa-ledger-key", response_model=LedgerKeyOut)
+async def ledger_key(container: ContainerDep) -> LedgerKeyOut:
+    return LedgerKeyOut(
+        algorithm="Ed25519",
+        key_id=container.signer.key_id,
+        public_key=container.signer.public_key,
     )

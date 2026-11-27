@@ -12,7 +12,7 @@ from annexa.documents.domain.builder import (
     ObligationFact,
 )
 from annexa.evidence.application.service import EvidenceRepository
-from annexa.evidence.domain.ledger import verify_chain_async
+from annexa.evidence.domain.ledger import ChainVerifier
 from annexa.identity.domain.entities import Permission, Principal
 from annexa.identity.domain.policies import require
 from annexa.inventory.domain.repository import SystemRepository
@@ -68,7 +68,16 @@ class DocumentService:
                 None,
             )
             stats = await uow.evidence.stats(system_id)
-            verification = await verify_chain_async(uow.evidence.iterate(system_id))
+            first = await uow.evidence.first_retained(system_id)
+            verifier = (
+                ChainVerifier(start_sequence=first.sequence_no, start_prev_hash=first.prev_hash)
+                if first is not None
+                else ChainVerifier()
+            )
+            async for entry in uow.evidence.iterate(system_id):
+                if not verifier.feed(entry):
+                    break
+            verification = verifier.result()
 
         approval = None
         if (
@@ -87,7 +96,12 @@ class DocumentService:
                 overridden=approved.overridden,
                 rulepack_version=approved.rulepack_version,
             )
-        obligations = evaluate_obligations(system.provider_role, system.risk_tier, self._rulepack)
+        obligations = evaluate_obligations(
+            system.provider_role,
+            system.risk_tier,
+            self._rulepack,
+            article_6_3_exempt=system.article_6_3_exempt,
+        )
         facts = DocumentFacts(
             system=system,
             generated_at=self._clock.now(),

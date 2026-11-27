@@ -25,6 +25,7 @@ class Permission(StrEnum):
     USERS_MANAGE = "users:manage"
     API_KEYS_MANAGE = "api_keys:manage"
     INTEGRATIONS_MANAGE = "integrations:manage"
+    AUDIT_READ = "audit:read"
 
 
 class PrincipalKind(StrEnum):
@@ -45,6 +46,7 @@ class User(BaseEntity):
     email: str
     role: Role
     is_active: bool = True
+    mfa_enabled: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -76,3 +78,38 @@ class Principal:
 
     def can(self, permission: Permission) -> bool:
         return permission in self.permissions
+
+
+class AuthTokenKind(StrEnum):
+    REFRESH = "refresh"
+    PASSWORD_RESET = "password_reset"
+
+
+@dataclass(frozen=True, kw_only=True)
+class AuthToken:
+    id: str
+    tenant_id: TenantId
+    user_id: UserId
+    kind: AuthTokenKind
+    family_id: str
+    expires_at: datetime
+    revoked_at: datetime | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class MfaState:
+    secret_encrypted: str | None
+    enabled: bool
+    last_step: int | None
+    recovery_code_hashes: tuple[str, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class OidcConfig:
+    tenant_id: TenantId
+    issuer: str
+    client_id: str
+    client_secret_encrypted: str
+    allowed_domains: tuple[str, ...]
+    default_role: Role
+    enabled: bool = True

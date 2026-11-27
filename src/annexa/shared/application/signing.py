@@ -1,0 +1,13 @@
+from typing import Protocol
+
+
+class Signer(Protocol):
+    @property
+    def key_id(self) -> str: ...
+
+    @property
+    def public_key(self) -> str: ...
+
+    def sign(self, message: bytes) -> str: ...
+
+    def verify(self, message: bytes, signature: str, key_id: str) -> bool: ...

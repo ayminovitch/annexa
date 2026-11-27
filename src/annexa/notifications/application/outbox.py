@@ -6,13 +6,14 @@ from typing import Any, Protocol
 import structlog
 
 from annexa.identity.domain.entities import Permission, Principal
-from annexa.identity.domain.policies import require
+from annexa.identity.domain.policies import actor_of, require
 from annexa.notifications.domain.outbox import (
     NotificationChannel,
     NotificationTarget,
     OutboxMessage,
     OutboxStatus,
 )
+from annexa.shared.application.audit import AuditEvent, AuditTrail
 from annexa.shared.application.events import EventPublisher
 from annexa.shared.application.uow import UnitOfWork
 from annexa.shared.domain.exceptions import InvalidInputError, NotFoundError
@@ -27,6 +28,7 @@ from annexa.shared.domain.time import Clock
 logger = structlog.get_logger()
 
 LEASE_DURATION = timedelta(minutes=5)
+SENSITIVE_EVENT_PREFIX = "auth."
 KNOWN_EVENTS = frozenset(
     {
         "*",
@@ -74,6 +76,9 @@ class OutboxUnitOfWork(UnitOfWork, Protocol):
 class TargetsUnitOfWork(UnitOfWork, Protocol):
     @property
     def notification_targets(self) -> NotificationTargetRepository: ...
+
+    @property
+    def audit(self) -> AuditTrail: ...
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -145,6 +150,11 @@ class OutboxRelayService:
             else:
                 msg.mark_sent(self._clock.now())
 
+            if msg.event_type.startswith(SENSITIVE_EVENT_PREFIX) and msg.status in (
+                OutboxStatus.SENT,
+                OutboxStatus.FAILED,
+            ):
+                msg.payload = {}
             if msg.status == OutboxStatus.SENT:
                 sent += 1
             elif msg.status == OutboxStatus.FAILED:
@@ -204,6 +214,16 @@ class NotificationTargetService:
         )
         async with self._uow_factory(actor) as uow:
             await uow.notification_targets.add(target)
+            await uow.audit.record(
+                AuditEvent(
+                    tenant_id=actor.tenant_id,
+                    actor=actor_of(actor),
+                    action="integration.target_added",
+                    target_type="notification_target",
+                    target_id=str(target.id),
+                    details={"channel": target.channel.value},
+                )
+            )
             await uow.commit()
         return target
 
@@ -217,4 +237,13 @@ class NotificationTargetService:
         async with self._uow_factory(actor) as uow:
             if not await uow.notification_targets.delete(target_id):
                 raise NotFoundError("Notification target not found.")
+            await uow.audit.record(
+                AuditEvent(
+                    tenant_id=actor.tenant_id,
+                    actor=actor_of(actor),
+                    action="integration.target_removed",
+                    target_type="notification_target",
+                    target_id=str(target_id),
+                )
+            )
             await uow.commit()

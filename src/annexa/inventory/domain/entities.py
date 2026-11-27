@@ -36,6 +36,7 @@ class AISystem(BaseEntity):
     repository: str | None = None
     provider_role: ProviderRole = ProviderRole.NOT_APPLICABLE
     risk_tier: RiskTier = RiskTier.UNCLASSIFIED
+    article_6_3_exempt: bool = False
     version: int = 1
     _state: SystemState = field(default=SystemState.DRAFT, init=False)
 
@@ -58,6 +59,7 @@ class AISystem(BaseEntity):
         risk_tier: RiskTier,
         version: int,
         state: SystemState,
+        article_6_3_exempt: bool = False,
         created_at: datetime,
         updated_at: datetime,
     ) -> Self:
@@ -70,6 +72,7 @@ class AISystem(BaseEntity):
             repository=repository,
             provider_role=provider_role,
             risk_tier=risk_tier,
+            article_6_3_exempt=article_6_3_exempt,
             version=version,
             created_at=created_at,
         )
@@ -99,13 +102,27 @@ class AISystem(BaseEntity):
         self._state = SystemState.IN_REVIEW
         self.touch(now)
 
-    def approve(self, risk_tier: RiskTier, provider_role: ProviderRole, now: datetime) -> None:
+    def approve(
+        self,
+        risk_tier: RiskTier,
+        provider_role: ProviderRole,
+        now: datetime,
+        *,
+        article_6_3_exempt: bool = False,
+    ) -> None:
         if self._state != SystemState.IN_REVIEW:
             raise InvalidStateTransitionError(self._state.value, SystemState.APPROVED.value)
         if risk_tier == RiskTier.UNCLASSIFIED:
             raise InvalidInputError("An approved system needs a risk tier.")
+        if article_6_3_exempt and risk_tier in (
+            RiskTier.HIGH_RISK,
+            RiskTier.HIGH_RISK_PRODUCT,
+            RiskTier.PROHIBITED_PRACTICE,
+        ):
+            raise InvalidInputError("An Article 6(3) exemption needs a non-high-risk tier.")
         self.risk_tier = risk_tier
         self.provider_role = provider_role
+        self.article_6_3_exempt = article_6_3_exempt
         self._state = SystemState.APPROVED
         self.touch(now)
 

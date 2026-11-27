@@ -3,6 +3,7 @@ from typing import Self
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from annexa.assessment.infrastructure.orm import SqlAlchemyAssessmentRepository
+from annexa.compliance.infrastructure.orm import SqlAlchemyIncidentRepository
 from annexa.drift.infrastructure.github import (
     SqlAlchemyBaselineStore,
     SqlAlchemyDeliveryLog,
@@ -10,6 +11,8 @@ from annexa.drift.infrastructure.github import (
 from annexa.evidence.infrastructure.orm import SqlAlchemyEvidenceRepository
 from annexa.identity.infrastructure.orm import (
     SqlAlchemyApiKeyRepository,
+    SqlAlchemyAuthTokenRepository,
+    SqlAlchemyOidcConfigRepository,
     SqlAlchemyTenantRepository,
     SqlAlchemyUserRepository,
 )
@@ -22,6 +25,7 @@ from annexa.notifications.infrastructure.orm import (
 from annexa.regulation.infrastructure.orm import SqlAlchemyChunkRepository
 from annexa.shared.domain.ids import TenantId
 from annexa.shared.domain.time import Clock
+from annexa.shared.infrastructure.audit import SqlAlchemyAuditLog
 from annexa.shared.infrastructure.uow import SqlAlchemyUnitOfWork
 
 
@@ -55,6 +59,10 @@ class AppUnitOfWork(SqlAlchemyUnitOfWork):
         self.baselines = SqlAlchemyBaselineStore(s, t, self._clock)
         self.deliveries = SqlAlchemyDeliveryLog(s, self._clock)
         self.chunks = SqlAlchemyChunkRepository(s)
+        self.audit = SqlAlchemyAuditLog(s, t, self._clock)
+        self.auth_tokens = SqlAlchemyAuthTokenRepository(s, t)
+        self.oidc_configs = SqlAlchemyOidcConfigRepository(s)
+        self.incidents = SqlAlchemyIncidentRepository(s, t)
 
     async def __aenter__(self) -> Self:
         await super().__aenter__()

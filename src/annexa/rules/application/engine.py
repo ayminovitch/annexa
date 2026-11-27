@@ -24,7 +24,11 @@ def load_rulepack(path: Path) -> RulePack:
 
 
 def evaluate_obligations(
-    role: ProviderRole, tier: RiskTier, rulepack: RulePack
+    role: ProviderRole,
+    tier: RiskTier,
+    rulepack: RulePack,
+    *,
+    article_6_3_exempt: bool = False,
 ) -> list[Obligation]:
     applicable: list[Obligation] = []
     for obligation in rulepack.obligations:
@@ -32,6 +36,8 @@ def evaluate_obligations(
         if cond.roles is not None and role not in cond.roles:
             continue
         if cond.risk_tiers is not None and tier not in cond.risk_tiers:
+            continue
+        if cond.article_6_3_exempt is not None and cond.article_6_3_exempt != article_6_3_exempt:
             continue
         applicable.append(obligation)
     return sorted(applicable, key=lambda o: (o.applies_from, o.id))

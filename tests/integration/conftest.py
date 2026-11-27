@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 pytestmark = pytest.mark.postgres
 
 TABLES = (
+    "audit_events, incidents, ledger_checkpoints, auth_tokens, oidc_configs, "
     "webhook_deliveries, drift_baselines, notification_targets, outbox_messages, "
     "evidence_entries, assessments, ai_systems, api_keys, users, tenants, regulation_chunks"
 )

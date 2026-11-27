@@ -1,4 +1,4 @@
-version: "2026.2.0"
+version: "2026.3.0"
 description: >-
   Obligations of Regulation (EU) 2024/1689 (AI Act) as amended by the Digital
   Omnibus on AI, published in the Official Journal on 24 July 2026. Illustrative:
@@ -121,8 +121,8 @@ obligations:
     source: "https://eur-lex.europa.eu/eli/reg/2024/1689/oj#art_43"
 
   - id: "OBL-HR-PMM"
-    title: "Monitor after placing on the market and report serious incidents"
-    article: "Articles 72 and 73"
+    title: "Run a post-market monitoring system"
+    article: "Article 72"
     applies_from: "2027-12-02"
     conditions:
       roles: ["provider"]
@@ -165,3 +165,23 @@ obligations:
       roles: ["deployer"]
       risk_tiers: ["high_risk_product"]
     source: "https://eur-lex.europa.eu/eli/reg/2024/1689/oj#art_26"
+
+  - id: "OBL-ART6-3-DOCUMENT"
+    title: "Document the Article 6(3) assessment and register the system before placing it on the market"
+    article: "Articles 6(4) and 49(2)"
+    applies_from: "2027-12-02"
+    conditions:
+      roles: ["provider"]
+      article_6_3_exempt: true
+    source: "https://eur-lex.europa.eu/eli/reg/2024/1689/oj#art_6"
+    note: "Keep the assessment available to national authorities on request."
+
+  - id: "OBL-ART73-INCIDENTS"
+    title: "Report serious incidents to market surveillance authorities"
+    article: "Article 73"
+    applies_from: "2027-12-02"
+    conditions:
+      roles: ["provider"]
+      risk_tiers: ["high_risk", "high_risk_product"]
+    source: "https://eur-lex.europa.eu/eli/reg/2024/1689/oj#art_73"
+    note: "Within 15 days of awareness; 10 days after a death; 2 days for widespread infringements or serious critical infrastructure disruption."

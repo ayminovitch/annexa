@@ -10,8 +10,10 @@ import structlog
 from annexa.drift.domain.bom import BomSnapshot, diff_boms
 from annexa.inventory.domain.repository import SystemRepository
 from annexa.inventory.domain.value_objects import SystemState
+from annexa.shared.application.audit import AuditEvent, AuditTrail
 from annexa.shared.application.events import EventPublisher
 from annexa.shared.application.uow import UnitOfWork
+from annexa.shared.domain.actor import Actor
 from annexa.shared.domain.exceptions import AuthenticationError, NotFoundError
 from annexa.shared.domain.ids import TenantId
 from annexa.shared.domain.time import Clock
@@ -64,6 +66,9 @@ class DriftUnitOfWork(UnitOfWork, Protocol):
 
     @property
     def events(self) -> EventPublisher: ...
+
+    @property
+    def audit(self) -> AuditTrail: ...
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -145,6 +150,16 @@ class DriftService:
                         system.mark_stale(now)
                         await uow.systems.save(system)
                         stale.append(system.name)
+                        await uow.audit.record(
+                            AuditEvent(
+                                tenant_id=tenant_id,
+                                actor=Actor(kind="ci", id=event.repository),
+                                action="system.marked_stale",
+                                target_type="ai_system",
+                                target_id=str(system.id),
+                                details={"commit": event.head_sha, **diff.summary()},
+                            )
+                        )
                         await uow.events.publish(
                             tenant_id,
                             "system.stale",

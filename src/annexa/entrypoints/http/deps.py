@@ -4,7 +4,7 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from annexa.entrypoints.di import Container
-from annexa.identity.application.security import API_KEY_PREFIX, decode_access_token
+from annexa.identity.application.security import API_KEY_PREFIX
 from annexa.identity.domain.entities import Principal
 from annexa.shared.domain.exceptions import AuthenticationError, RateLimitedError
 
@@ -30,10 +30,7 @@ async def get_principal(
     if raw.startswith(f"{API_KEY_PREFIX}_"):
         principal = await container.auth.authenticate_api_key(raw)
     else:
-        decoded = decode_access_token(raw, container.token_settings)
-        if decoded is None:
-            raise AuthenticationError("Invalid or expired access token.")
-        principal = decoded
+        principal = await container.auth.authenticate_access_token(raw)
     request.state.principal = principal
     return principal
 

@@ -3,7 +3,7 @@ from datetime import datetime
 from enum import StrEnum
 
 from annexa.inventory.domain.value_objects import ProviderRole, RiskTier
-from annexa.shared.domain.exceptions import ConflictError
+from annexa.shared.domain.exceptions import ConflictError, InvalidInputError
 from annexa.shared.domain.ids import AssessmentId, SystemId, TenantId, UserId
 
 
@@ -44,6 +44,7 @@ class Assessment:
     decided_by: UserId | None = None
     decided_at: datetime | None = None
     overridden: bool = field(default=False)
+    article_6_3_rationale: str | None = None
 
     def approve(
         self,
@@ -53,8 +54,22 @@ class Assessment:
         note: str,
         reviewer: UserId,
         now: datetime,
+        article_6_3_rationale: str | None = None,
     ) -> None:
         self._ensure_pending()
+        if article_6_3_rationale is not None:
+            if self.screening.risk_tier != RiskTier.HIGH_RISK:
+                raise InvalidInputError(
+                    "Article 6(3) only applies when the system was screened as high risk."
+                )
+            if len(article_6_3_rationale.strip()) < 40:
+                raise InvalidInputError(
+                    "Document why the system does not pose a significant risk "
+                    "(at least 40 characters)."
+                )
+        self.article_6_3_rationale = (
+            article_6_3_rationale.strip() if article_6_3_rationale else None
+        )
         self.status = AssessmentStatus.APPROVED
         self.final_tier = tier
         self.final_role = role

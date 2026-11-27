@@ -58,6 +58,7 @@ class AssessmentModel(Base):
     decided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     decided_at: Mapped[datetime | None] = mapped_column(nullable=True)
     overridden: Mapped[bool] = mapped_column(Boolean)
+    article_6_3_rationale: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column()
 
 
@@ -84,6 +85,7 @@ def _to_domain(row: AssessmentModel) -> Assessment:
         decided_by=UserId(row.decided_by) if row.decided_by else None,
         decided_at=row.decided_at,
         overridden=row.overridden,
+        article_6_3_rationale=row.article_6_3_rationale,
     )
 
 
@@ -131,6 +133,7 @@ class SqlAlchemyAssessmentRepository(TenantScoped, AssessmentRepository):
         row.decided_by = assessment.decided_by
         row.decided_at = assessment.decided_at
         row.overridden = assessment.overridden
+        row.article_6_3_rationale = assessment.article_6_3_rationale
         await self._session.flush()
 
     async def list_for_system(self, system_id: SystemId) -> list[Assessment]:

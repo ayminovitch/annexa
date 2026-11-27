@@ -17,6 +17,7 @@ from annexa.shared.infrastructure.safe_http import (
 )
 
 EVENT_TITLES = {
+    "auth.password_reset": "Reset your Annexa password",
     "assessment.requested": "AI Act assessment waiting for review",
     "assessment.rejected": "AI Act assessment sent back",
     "system.approved": "AI system approved",
@@ -27,6 +28,12 @@ EVENT_TITLES = {
 
 
 def summarise(message: OutboxMessage) -> str:
+    if message.event_type == "auth.password_reset":
+        return (
+            "Someone asked to reset the password for this Annexa account.\n"
+            f"Open this link within 30 minutes to choose a new one: {message.payload['url']}\n"
+            "If it wasn't you, ignore this e-mail."
+        )
     title = EVENT_TITLES.get(message.event_type, message.event_type)
     name = message.payload.get("system_name")
     lines = [f"{title}: {name}" if name else title]

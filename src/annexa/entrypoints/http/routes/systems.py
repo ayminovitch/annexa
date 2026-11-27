@@ -40,6 +40,7 @@ class SystemOut(BaseModel):
     state: SystemState
     provider_role: ProviderRole
     risk_tier: RiskTier
+    article_6_3_exempt: bool
     owner_id: uuid.UUID
     version: int
     created_at: datetime
@@ -55,6 +56,7 @@ class SystemOut(BaseModel):
             state=s.state,
             provider_role=s.provider_role,
             risk_tier=s.risk_tier,
+            article_6_3_exempt=s.article_6_3_exempt,
             owner_id=s.owner_id,
             version=s.version,
             created_at=s.created_at,
@@ -103,6 +105,7 @@ class AssessmentOut(BaseModel):
     decided_by: uuid.UUID | None
     decided_at: datetime | None
     overridden: bool
+    article_6_3_rationale: str | None
 
     @classmethod
     def of(cls, a: Assessment) -> "AssessmentOut":
@@ -120,6 +123,7 @@ class AssessmentOut(BaseModel):
             decided_by=a.decided_by,
             decided_at=a.decided_at,
             overridden=a.overridden,
+            article_6_3_rationale=a.article_6_3_rationale,
         )
 
 
@@ -128,6 +132,8 @@ class DecisionIn(BaseModel):
     note: str = Field(min_length=1, max_length=4000)
     risk_tier: RiskTier | None = None
     provider_role: ProviderRole | None = None
+    article_6_3_rationale: str | None = Field(default=None, max_length=4000)
+    profiles_natural_persons: bool = False
 
 
 class ScreeningRequest(BaseModel):
@@ -283,6 +289,8 @@ async def decide(
         note=body.note,
         tier=body.risk_tier,
         role=body.provider_role,
+        article_6_3_rationale=body.article_6_3_rationale,
+        profiles_natural_persons=body.profiles_natural_persons,
     )
     return AssessmentOut.of(assessment)
 
@@ -297,7 +305,12 @@ async def system_obligations(
 ) -> ObligationsOut:
     system = await container.register.get_system(principal, SystemId(system_id))
     today = container.clock.now().date()
-    items = evaluate_obligations(system.provider_role, system.risk_tier, container.rulepack)
+    items = evaluate_obligations(
+        system.provider_role,
+        system.risk_tier,
+        container.rulepack,
+        article_6_3_exempt=system.article_6_3_exempt,
+    )
     return ObligationsOut(
         rulepack_version=container.rulepack.version,
         risk_tier=system.risk_tier,

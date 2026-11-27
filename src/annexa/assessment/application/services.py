@@ -7,11 +7,12 @@ from annexa.assessment.application.workflow import screen_use_case
 from annexa.assessment.domain.entities import Assessment, Screening
 from annexa.assessment.domain.ports import AssessmentRepository, UseCaseClassifier
 from annexa.identity.domain.entities import Permission, Principal
-from annexa.identity.domain.policies import require
+from annexa.identity.domain.policies import actor_of, require
 from annexa.inventory.domain.entities import AISystem
 from annexa.inventory.domain.exceptions import SystemNameTakenError
 from annexa.inventory.domain.repository import SystemRepository
 from annexa.inventory.domain.value_objects import ProviderRole, RiskTier, SystemState
+from annexa.shared.application.audit import AuditEvent, AuditTrail
 from annexa.shared.application.events import EventPublisher
 from annexa.shared.application.uow import UnitOfWork
 from annexa.shared.domain.exceptions import (
@@ -36,6 +37,9 @@ class RegisterUnitOfWork(UnitOfWork, Protocol):
 
     @property
     def events(self) -> EventPublisher: ...
+
+    @property
+    def audit(self) -> AuditTrail: ...
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -106,6 +110,9 @@ class RegisterService:
             if await uow.systems.name_exists(system.name):
                 raise SystemNameTakenError(system.name)
             await uow.systems.add(system)
+            await self._audit(
+                uow, actor, "system.created", "ai_system", system.id, {"name": system.name}
+            )
             await uow.commit()
         return system
 
@@ -162,6 +169,9 @@ class RegisterService:
                     now,
                 )
             await uow.systems.save(system)
+            await self._audit(
+                uow, actor, "system.updated", "ai_system", system.id, {"version": system.version}
+            )
             await uow.commit()
         return system
 
@@ -207,6 +217,14 @@ class RegisterService:
                     "proposed_tier": screening.risk_tier.value,
                 },
             )
+            await self._audit(
+                uow,
+                actor,
+                "assessment.requested",
+                "ai_system",
+                system.id,
+                {"assessment_id": str(assessment.id), "proposed": screening.risk_tier.value},
+            )
             await uow.commit()
         return assessment
 
@@ -220,6 +238,8 @@ class RegisterService:
         note: str,
         tier: RiskTier | None = None,
         role: ProviderRole | None = None,
+        article_6_3_rationale: str | None = None,
+        profiles_natural_persons: bool = False,
     ) -> Assessment:
         require(actor, Permission.SYSTEMS_APPROVE)
         reviewer = _require_user(actor)
@@ -239,14 +259,25 @@ class RegisterService:
             if approve:
                 final_tier = tier or assessment.screening.risk_tier
                 final_role = role or assessment.screening.provider_role
+                if article_6_3_rationale is not None and profiles_natural_persons:
+                    raise InvalidInputError(
+                        "Systems that profile natural persons are always high risk "
+                        "(Article 6(3), last subparagraph)."
+                    )
                 assessment.approve(
                     tier=final_tier,
                     role=final_role,
                     note=cleaned_note,
                     reviewer=reviewer,
                     now=now,
+                    article_6_3_rationale=article_6_3_rationale,
                 )
-                system.approve(final_tier, final_role, now)
+                system.approve(
+                    final_tier,
+                    final_role,
+                    now,
+                    article_6_3_exempt=article_6_3_rationale is not None,
+                )
                 event = "system.approved"
             else:
                 assessment.reject(note=cleaned_note, reviewer=reviewer, now=now)
@@ -260,6 +291,18 @@ class RegisterService:
                 {
                     "system_id": str(system.id),
                     "system_name": system.name,
+                    "assessment_id": str(assessment.id),
+                    "risk_tier": system.risk_tier.value,
+                    "overridden": assessment.overridden,
+                },
+            )
+            await self._audit(
+                uow,
+                actor,
+                "assessment.approved" if approve else "assessment.rejected",
+                "ai_system",
+                system.id,
+                {
                     "assessment_id": str(assessment.id),
                     "risk_tier": system.risk_tier.value,
                     "overridden": assessment.overridden,
@@ -286,8 +329,29 @@ class RegisterService:
                 "system.retired",
                 {"system_id": str(system.id), "system_name": system.name},
             )
+            await self._audit(uow, actor, "system.retired", "ai_system", system.id)
             await uow.commit()
         return system
+
+    async def _audit(
+        self,
+        uow: RegisterUnitOfWork,
+        actor: Principal,
+        action: str,
+        target_type: str,
+        target_id: object,
+        details: dict[str, object] | None = None,
+    ) -> None:
+        await uow.audit.record(
+            AuditEvent(
+                tenant_id=actor.tenant_id,
+                actor=actor_of(actor),
+                action=action,
+                target_type=target_type,
+                target_id=str(target_id),
+                details=dict(details or {}),
+            )
+        )
 
     async def _load(
         self, uow: RegisterUnitOfWork, system_id: SystemId, *, for_update: bool = False

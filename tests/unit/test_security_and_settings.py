@@ -90,10 +90,17 @@ def test_api_key_format_and_matching() -> None:
 def test_production_requires_real_secrets() -> None:
     with pytest.raises(ValidationError):
         Settings(environment="production", jwt_secret="short")
+    with pytest.raises(ValidationError):
+        Settings(
+            environment="production",
+            jwt_secret="x" * 40,
+            secret_encryption_key="ZGV2LW9ubHktZW5jcnlwdGlvbi1rZXktMzJieXRlcyE=",
+        )
     settings = Settings(
         environment="production",
         jwt_secret="x" * 40,
         secret_encryption_key="ZGV2LW9ubHktZW5jcnlwdGlvbi1rZXktMzJieXRlcyE=",
+        ledger_signing_key="cHJvZHVjdGlvbi1sZWRnZXItc2lnbmluZy1rZXktMzI",
     )
     assert settings.is_production and not settings.demo_dashboard
 

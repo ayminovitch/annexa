@@ -124,10 +124,59 @@ class VerificationResult:
     reason: str | None = None
 
 
+@dataclass(frozen=True, kw_only=True)
+class Checkpoint:
+    tenant_id: TenantId
+    system_id: SystemId
+    sequence_no: int
+    head_hash: str
+    merkle_root: str
+    created_at: datetime
+    key_id: str
+    signature: str
+
+    def message(self) -> bytes:
+        return checkpoint_message(
+            tenant_id=self.tenant_id,
+            system_id=self.system_id,
+            sequence_no=self.sequence_no,
+            head_hash=self.head_hash,
+            merkle_root=self.merkle_root,
+            created_at=self.created_at,
+            key_id=self.key_id,
+        )
+
+
+def checkpoint_message(
+    *,
+    tenant_id: TenantId,
+    system_id: SystemId,
+    sequence_no: int,
+    head_hash: str,
+    merkle_root: str,
+    created_at: datetime,
+    key_id: str,
+) -> bytes:
+    return canonical_json(
+        {
+            "scheme": "annexa-checkpoint-v1",
+            "tenant_id": str(tenant_id),
+            "system_id": str(system_id),
+            "sequence_no": sequence_no,
+            "head_hash": head_hash,
+            "merkle_root": merkle_root,
+            "created_at": created_at.astimezone(UTC).isoformat(timespec="microseconds"),
+            "key_id": key_id,
+        }
+    ).encode("utf-8")
+
+
 class ChainVerifier:
-    def __init__(self) -> None:
-        self._expected_seq = 1
-        self._expected_prev = GENESIS_HASH
+    def __init__(self, *, start_sequence: int = 1, start_prev_hash: str = GENESIS_HASH) -> None:
+        self.first_sequence = start_sequence
+        self._expected_seq = start_sequence
+        self._expected_prev = start_prev_hash
+        self.hash_at: dict[int, str] = {}
         self._hashes: list[str] = []
         self._failure: VerificationResult | None = None
 
@@ -146,7 +195,7 @@ class ChainVerifier:
         if reason is not None:
             self._failure = VerificationResult(
                 valid=False,
-                entry_count=self._expected_seq - 1,
+                entry_count=self._expected_seq - self.first_sequence,
                 merkle_root=GENESIS_HASH,
                 head_hash=self._expected_prev,
                 broken_at_sequence=self._expected_seq,
@@ -154,6 +203,7 @@ class ChainVerifier:
             )
             return False
         self._hashes.append(entry.entry_hash)
+        self.hash_at[entry.sequence_no] = entry.entry_hash
         self._expected_prev = entry.entry_hash
         self._expected_seq += 1
         return True

@@ -7,6 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_JWT_SECRET = "dev-only-jwt-secret-not-for-production-use-0000"
 DEV_ENCRYPTION_KEY = "ZGV2LW9ubHktZW5jcnlwdGlvbi1rZXktMzJieXRlcyE="
+DEV_LEDGER_KEY = "ZGV2LW9ubHktbGVkZ2VyLXNpZ25pbmcta2V5LTMyYiE"
 
 
 type LLMProviderName = Literal["none", "gemini", "openai_compatible", "openrouter", "anthropic"]
@@ -30,6 +31,13 @@ class Settings(BaseSettings):
     jwt_access_expires_minutes: int = Field(default=15, ge=1, le=1440)
 
     secret_encryption_key: SecretStr | None = None
+    ledger_signing_key: SecretStr | None = None
+    ledger_previous_public_keys: list[str] = []
+    evidence_retention_days: int | None = Field(default=None, ge=30)
+    audit_retention_days: int | None = Field(default=None, ge=90)
+    metrics_token: SecretStr | None = None
+    sentry_dsn: SecretStr | None = None
+    otel_exporter_otlp_endpoint: str | None = None
 
     llm_provider: LLMProviderName = "none"
     embedding_provider: EmbeddingProviderName = "auto"
@@ -104,6 +112,11 @@ class Settings(BaseSettings):
             return self.jwt_secret.get_secret_value()
         return DEV_JWT_SECRET
 
+    def ledger_key(self) -> str:
+        if self.ledger_signing_key is not None:
+            return self.ledger_signing_key.get_secret_value()
+        return DEV_LEDGER_KEY
+
     def encryption_key(self) -> str:
         if self.secret_encryption_key is not None:
             return self.secret_encryption_key.get_secret_value()
@@ -118,6 +131,8 @@ class Settings(BaseSettings):
             problems.append("JWT_SECRET must be set to at least 32 characters")
         if self.secret_encryption_key is None:
             problems.append("SECRET_ENCRYPTION_KEY must be set (Fernet key)")
+        if self.ledger_signing_key is None:
+            problems.append("LEDGER_SIGNING_KEY must be set (32 random bytes, base64)")
         if self.llm_provider == "gemini" and self.gemini_api_key is None:
             problems.append("GEMINI_API_KEY is required when LLM_PROVIDER=gemini")
         if self.llm_provider == "openai_compatible" and self.openai_api_key is None:

@@ -8,12 +8,14 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 import annexa.assessment.infrastructure.orm
+import annexa.compliance.infrastructure.orm
 import annexa.drift.infrastructure.github
 import annexa.evidence.infrastructure.orm
 import annexa.identity.infrastructure.orm
 import annexa.inventory.infrastructure.orm
 import annexa.notifications.infrastructure.orm
 import annexa.regulation.infrastructure.orm
+import annexa.shared.infrastructure.audit
 from annexa.config.settings import get_settings
 from annexa.shared.infrastructure.database import Base
 
@@ -25,6 +27,8 @@ target_metadata = Base.metadata
 
 _ = (
     annexa.assessment.infrastructure.orm,
+    annexa.compliance.infrastructure.orm,
+    annexa.shared.infrastructure.audit,
     annexa.drift.infrastructure.github,
     annexa.evidence.infrastructure.orm,
     annexa.identity.infrastructure.orm,

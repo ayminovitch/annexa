@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import (
@@ -114,6 +114,28 @@ class SqlAlchemyOutboxRepository(OutboxRepository):
         )
         await self._session.flush()
 
+    async def enqueue_direct(
+        self,
+        *,
+        tenant_id: TenantId,
+        event_type: str,
+        recipient: str,
+        payload: dict[str, str],
+    ) -> None:
+        now = datetime.now(UTC)
+        await self.add(
+            OutboxMessage(
+                id=OutboxId(uuid.uuid4()),
+                tenant_id=tenant_id,
+                event_type=event_type,
+                channel=NotificationChannel.EMAIL,
+                recipient=recipient,
+                payload=dict(payload),
+                next_attempt_at=now,
+                created_at=now,
+            )
+        )
+
     async def claim_due(
         self, now: datetime, lease_until: datetime, limit: int
     ) -> list[OutboxMessage]:
@@ -150,6 +172,7 @@ class SqlAlchemyOutboxRepository(OutboxRepository):
                 locked_until=message.locked_until,
                 sent_at=message.sent_at,
                 last_error=message.last_error,
+                payload=message.payload,
             )
         )
 

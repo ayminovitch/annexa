@@ -1,9 +1,12 @@
+import base64
 import datetime
 import hashlib
 import hmac
 import secrets
+import struct
 import uuid
 from dataclasses import dataclass
+from urllib.parse import quote
 
 import jwt
 from argon2 import PasswordHasher
@@ -135,3 +138,99 @@ def parse_api_key(raw: str) -> tuple[str, str] | None:
 
 def api_key_matches(secret: str, stored_hash: str) -> bool:
     return hmac.compare_digest(hash_api_key_secret(secret), stored_hash)
+
+
+TOTP_PERIOD = 30
+TOTP_DIGITS = 6
+
+
+def new_totp_secret() -> str:
+    return base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
+
+
+def _totp_at(secret: str, step: int) -> str:
+    padded = secret + "=" * (-len(secret) % 8)
+    key = base64.b32decode(padded, casefold=True)
+    digest = hmac.new(key, struct.pack(">Q", step), hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    code = (struct.unpack(">I", digest[offset : offset + 4])[0] & 0x7FFFFFFF) % 10**TOTP_DIGITS
+    return str(code).zfill(TOTP_DIGITS)
+
+
+def totp_code(secret: str, at: datetime.datetime) -> str:
+    return _totp_at(secret, int(at.timestamp()) // TOTP_PERIOD)
+
+
+def verify_totp(
+    secret: str, code: str, at: datetime.datetime, *, last_step: int | None, window: int = 1
+) -> int | None:
+    cleaned = code.replace(" ", "")
+    if not cleaned.isdigit() or len(cleaned) != TOTP_DIGITS:
+        return None
+    current = int(at.timestamp()) // TOTP_PERIOD
+    for step in range(current - window, current + window + 1):
+        if last_step is not None and step <= last_step:
+            continue
+        if hmac.compare_digest(_totp_at(secret, step), cleaned):
+            return step
+    return None
+
+
+def totp_uri(secret: str, account: str, issuer: str = "Annexa") -> str:
+    label = quote(f"{issuer}:{account}")
+    return (
+        f"otpauth://totp/{label}?secret={secret}&issuer={quote(issuer)}"
+        f"&algorithm=SHA1&digits={TOTP_DIGITS}&period={TOTP_PERIOD}"
+    )
+
+
+def new_recovery_codes(count: int = 10) -> list[str]:
+    return [f"{secrets.token_hex(3)}-{secrets.token_hex(3)}" for _ in range(count)]
+
+
+def new_opaque_token() -> str:
+    return secrets.token_urlsafe(48)
+
+
+def hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def create_purpose_token(
+    *,
+    subject: str,
+    tenant_id: str,
+    purpose: str,
+    clock: Clock,
+    settings: TokenSettings,
+    minutes: int,
+    extra: dict[str, str] | None = None,
+) -> str:
+    now = clock.now()
+    payload = {
+        "sub": subject,
+        "tid": tenant_id,
+        "iss": settings.issuer,
+        "aud": f"{settings.audience}:{purpose}",
+        "iat": int(now.timestamp()),
+        "exp": int((now + datetime.timedelta(minutes=minutes)).timestamp()),
+        **(extra or {}),
+    }
+    return jwt.encode(payload, settings.secret, algorithm=settings.algorithm)
+
+
+def decode_purpose_token(
+    token: str, purpose: str, settings: TokenSettings
+) -> dict[str, str] | None:
+    try:
+        payload: dict[str, str] = jwt.decode(
+            token,
+            settings.secret,
+            algorithms=[settings.algorithm],
+            audience=f"{settings.audience}:{purpose}",
+            issuer=settings.issuer,
+            options={"require": ["exp", "sub", "tid"]},
+        )
+        return payload
+    except jwt.PyJWTError:
+        return None

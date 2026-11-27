@@ -10,6 +10,7 @@ OutboxId = NewType("OutboxId", uuid.UUID)
 ApiKeyId = NewType("ApiKeyId", uuid.UUID)
 AssessmentId = NewType("AssessmentId", uuid.UUID)
 NotificationTargetId = NewType("NotificationTargetId", uuid.UUID)
+IncidentId = NewType("IncidentId", uuid.UUID)
 
 
 def generate_uuid() -> uuid.UUID:

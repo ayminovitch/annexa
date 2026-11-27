@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     ForeignKey,
     Index,
     Integer,
@@ -44,6 +45,7 @@ class AISystemModel(Base):
     state: Mapped[SystemState] = mapped_column(values_enum(SystemState, "system_state"))
     provider_role: Mapped[ProviderRole] = mapped_column(values_enum(ProviderRole, "provider_role"))
     risk_tier: Mapped[RiskTier] = mapped_column(values_enum(RiskTier, "risk_tier"))
+    article_6_3_exempt: Mapped[bool] = mapped_column(Boolean, server_default="false")
     version: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column()
     updated_at: Mapped[datetime] = mapped_column()
@@ -61,6 +63,7 @@ def to_domain(row: AISystemModel) -> AISystem:
         risk_tier=row.risk_tier,
         version=row.version,
         state=row.state,
+        article_6_3_exempt=row.article_6_3_exempt,
         created_at=row.created_at,
         updated_at=row.updated_at,
     )
@@ -79,6 +82,7 @@ class SqlAlchemySystemRepository(TenantScoped, SystemRepository):
                 state=system.state,
                 provider_role=system.provider_role,
                 risk_tier=system.risk_tier,
+                article_6_3_exempt=system.article_6_3_exempt,
                 version=system.version,
                 created_at=system.created_at,
                 updated_at=system.updated_at,
@@ -131,6 +135,7 @@ class SqlAlchemySystemRepository(TenantScoped, SystemRepository):
                 state=system.state,
                 provider_role=system.provider_role,
                 risk_tier=system.risk_tier,
+                article_6_3_exempt=system.article_6_3_exempt,
                 version=system.version + 1,
                 updated_at=system.updated_at,
             )

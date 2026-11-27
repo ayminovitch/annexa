@@ -10,6 +10,7 @@ class Condition(BaseModel):
 
     roles: list[ProviderRole] | None = None
     risk_tiers: list[RiskTier] | None = None
+    article_6_3_exempt: bool | None = None
 
 
 class Obligation(BaseModel):

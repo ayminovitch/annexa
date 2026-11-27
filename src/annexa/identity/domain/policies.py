@@ -1,4 +1,5 @@
 from annexa.identity.domain.entities import Permission, Principal, Role
+from annexa.shared.domain.actor import Actor
 from annexa.shared.domain.exceptions import PermissionDeniedError
 
 _P = Permission
@@ -11,6 +12,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             _P.SYSTEMS_READ,
             _P.SYSTEMS_WRITE,
             _P.SYSTEMS_APPROVE,
+            _P.AUDIT_READ,
             _P.EVIDENCE_READ,
             _P.DOCUMENTS_READ,
             _P.REGULATION_ASK,
@@ -26,7 +28,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             _P.REGULATION_ASK,
         }
     ),
-    Role.AUDITOR: frozenset({_P.SYSTEMS_READ, _P.EVIDENCE_READ, _P.DOCUMENTS_READ}),
+    Role.AUDITOR: frozenset({_P.SYSTEMS_READ, _P.EVIDENCE_READ, _P.DOCUMENTS_READ, _P.AUDIT_READ}),
 }
 
 API_KEY_ALLOWED_SCOPES: frozenset[Permission] = frozenset(
@@ -49,3 +51,7 @@ def can_assign_role(actor_role: Role, target_role: Role) -> bool:
     if actor_role == Role.ADMIN:
         return target_role != Role.OWNER
     return False
+
+
+def actor_of(principal: Principal) -> Actor:
+    return Actor(kind=principal.kind.value, id=principal.subject_id)

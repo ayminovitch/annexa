@@ -5,11 +5,12 @@ from typing import Any
 
 from celery import Celery
 from celery.signals import worker_process_init, worker_process_shutdown
-from sqlalchemy import delete
+from sqlalchemy import delete, text
 
 from annexa.config.settings import get_settings
 from annexa.drift.infrastructure.github import WebhookDeliveryModel
 from annexa.entrypoints.di import Container
+from annexa.shared.infrastructure.audit import AuditEventModel
 from annexa.shared.infrastructure.logging import setup_logging
 
 settings = get_settings()
@@ -36,6 +37,14 @@ celery_app.conf.update(
         },
         "purge-webhook-deliveries": {
             "task": "annexa.drift.purge_deliveries",
+            "schedule": 86400.0,
+        },
+        "sign-ledger-checkpoints": {
+            "task": "annexa.evidence.checkpoint",
+            "schedule": 3600.0,
+        },
+        "apply-retention": {
+            "task": "annexa.retention.apply",
             "schedule": 86400.0,
         },
     },
@@ -109,3 +118,38 @@ def relay_outbox_task() -> dict[str, int]:
 def purge_deliveries_task() -> int:
     loop, container = _ensure_runtime()
     return loop.run_until_complete(purge_deliveries(container))
+
+
+async def apply_retention(container: Container) -> dict[str, int]:
+    removed = {"evidence": 0, "audit_events": 0}
+    if container.settings.evidence_retention_days:
+        await container.evidence.create_checkpoints()
+        removed["evidence"] = await container.evidence.purge_expired(
+            timedelta(days=container.settings.evidence_retention_days)
+        )
+    if container.settings.audit_retention_days:
+        cutoff = container.clock.now() - timedelta(days=container.settings.audit_retention_days)
+        async with container.uow(bypass=True) as uow:
+            await uow.session.execute(
+                text("SELECT set_config('app.allow_audit_purge', 'on', true)")
+            )
+            result = await uow.session.execute(
+                delete(AuditEventModel)
+                .where(AuditEventModel.occurred_at < cutoff)
+                .returning(AuditEventModel.id)
+            )
+            removed["audit_events"] = len(result.all())
+            await uow.commit()
+    return removed
+
+
+@celery_app.task(name="annexa.evidence.checkpoint")
+def checkpoint_task() -> int:
+    loop, container = _ensure_runtime()
+    return loop.run_until_complete(container.evidence.create_checkpoints())
+
+
+@celery_app.task(name="annexa.retention.apply")
+def retention_task() -> dict[str, int]:
+    loop, container = _ensure_runtime()
+    return loop.run_until_complete(apply_retention(container))

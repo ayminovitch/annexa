@@ -5,6 +5,8 @@ import uuid
 import structlog
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from annexa.shared.application.request_context import RequestMeta, set_request_meta
+
 logger = structlog.get_logger("annexa.access")
 
 _REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
@@ -40,6 +42,14 @@ class RequestContextMiddleware:
         scope.setdefault("state", {})["request_id"] = request_id
         structlog.contextvars.clear_contextvars()
         structlog.contextvars.bind_contextvars(request_id=request_id)
+        client = scope.get("client")
+        set_request_meta(
+            RequestMeta(
+                request_id=request_id,
+                ip=client[0] if client else None,
+                user_agent=headers.get("user-agent", "")[:200] or None,
+            )
+        )
 
         declared = headers.get("content-length")
         if declared is not None and declared.isdigit() and int(declared) > self.max_body_bytes:

@@ -6,15 +6,18 @@ from annexa.assessment.application.keyword_classifier import KeywordClassifier
 from annexa.assessment.application.llm_classifier import LlmClassifier
 from annexa.assessment.application.services import RegisterService
 from annexa.assessment.domain.ports import UseCaseClassifier
+from annexa.compliance.application.services import ComplianceService
 from annexa.config.settings import Settings, get_settings
 from annexa.documents.application.service import DocumentService
 from annexa.drift.application.service import DriftService, WebhookSecrets
 from annexa.drift.infrastructure.github import GitHubPullRequestReporter
 from annexa.entrypoints.uow import AppUnitOfWork
 from annexa.evidence.application.service import EvidenceLedgerService
+from annexa.identity.application.oidc import OidcService
 from annexa.identity.application.security import TokenSettings
 from annexa.identity.application.services import AuthService, IdentityAdminService
 from annexa.identity.domain.entities import Principal
+from annexa.identity.infrastructure.oidc import HttpOidcClient
 from annexa.identity.infrastructure.orm import FernetSecretCipher
 from annexa.notifications.application.outbox import (
     NotificationTargetService,
@@ -40,6 +43,7 @@ from annexa.shared.infrastructure.llm.common import DisabledLLMProvider
 from annexa.shared.infrastructure.llm.gemini import GeminiProvider
 from annexa.shared.infrastructure.llm.openai_compatible import OpenAICompatibleProvider
 from annexa.shared.infrastructure.ratelimit import RedisRateLimiter
+from annexa.shared.infrastructure.signing import Ed25519Signer
 
 
 @dataclass
@@ -152,7 +156,21 @@ class Container:
             audience=self.settings.jwt_audience,
             expires_minutes=self.settings.jwt_access_expires_minutes,
         )
-        self.auth = AuthService(lambda: self.uow(bypass=True), self.clock, self.token_settings)
+        self.auth = AuthService(
+            lambda tenant: self.uow(tenant_id=tenant, bypass=tenant is None),
+            self.clock,
+            self.token_settings,
+            self.cipher,
+            public_url=self.settings.public_url,
+        )
+        self.oidc = OidcService(
+            lambda tenant: self.uow(tenant_id=tenant, bypass=tenant is None),
+            HttpOidcClient(),
+            self.cipher,
+            self.clock,
+            self.token_settings,
+            redirect_uri=f"{self.settings.public_url.rstrip('/')}/auth/oidc/callback",
+        )
         self.identity = IdentityAdminService(
             lambda tenant: self.uow(tenant_id=tenant, bypass=tenant is None),
             self.clock,
@@ -165,7 +183,13 @@ class Container:
             self.rulepack.version,
             require_four_eyes=self.settings.require_four_eyes_approval,
         )
-        self.evidence = EvidenceLedgerService(self.scoped, self.clock)
+        self.signer = Ed25519Signer(
+            self.settings.ledger_key(), self.settings.ledger_previous_public_keys
+        )
+        self.evidence = EvidenceLedgerService(
+            self.scoped, self.clock, self.signer, lambda: self.uow(bypass=True)
+        )
+        self.compliance = ComplianceService(self.scoped, self.clock, self.rulepack)
         self.documents = DocumentService(self.scoped, self.rulepack, self.clock)
         self.notification_targets = NotificationTargetService(self.scoped, self.clock)
         self.regulation = RegulationService(

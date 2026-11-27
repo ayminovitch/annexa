@@ -108,15 +108,15 @@ name = "Hexagonal layers"
 type = "layers"
 layers = [
     "annexa.entrypoints",
-    "annexa.identity.infrastructure | annexa.inventory.infrastructure | annexa.assessment.infrastructure | annexa.regulation.infrastructure | annexa.evidence.infrastructure | annexa.notifications.infrastructure | annexa.drift.infrastructure",
+    "annexa.compliance.infrastructure | annexa.identity.infrastructure | annexa.inventory.infrastructure | annexa.assessment.infrastructure | annexa.regulation.infrastructure | annexa.evidence.infrastructure | annexa.notifications.infrastructure | annexa.drift.infrastructure",
     "annexa.shared.infrastructure",
     "annexa.config",
     "annexa.evals",
-    "annexa.documents.application",
+    "annexa.documents.application | annexa.compliance.application",
     "annexa.identity.application | annexa.regulation.application | annexa.rules.application | annexa.assessment.application | annexa.evidence.application | annexa.notifications.application | annexa.drift.application",
     "annexa.shared.application",
     "annexa.rules.domain | annexa.assessment.domain | annexa.documents.domain",
-    "annexa.identity.domain | annexa.inventory.domain | annexa.regulation.domain | annexa.evidence.domain | annexa.notifications.domain | annexa.drift.domain",
+    "annexa.compliance.domain | annexa.identity.domain | annexa.inventory.domain | annexa.regulation.domain | annexa.evidence.domain | annexa.notifications.domain | annexa.drift.domain",
     "annexa.shared.domain",
 ]
 
@@ -133,5 +133,6 @@ source_modules = [
     "annexa.notifications.domain",
     "annexa.drift.domain",
     "annexa.documents.domain",
+    "annexa.compliance.domain",
 ]
 forbidden_modules = ["fastapi", "sqlalchemy", "httpx", "celery", "redis", "google", "langgraph"]
