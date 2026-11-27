@@ -75,7 +75,7 @@ a { color: inherit; }
 
 .ruler-scroll { overflow-x: auto; margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter); }
 .ruler {
-  position: relative; min-width: 46rem; height: 21rem;
+  position: relative; min-width: 46rem; height: 23rem;
   margin: 1rem 0 0.5rem;
 }
 .ruler-axis {
@@ -92,16 +92,19 @@ a { color: inherit; }
   content: ""; position: absolute; left: 50%; top: 0; width: 2px; height: 1rem; background: var(--ink);
 }
 .milestone {
-  position: absolute; bottom: calc(100% - 11rem); width: 7.25rem;
-  padding: 0 0 0.6rem 0.6rem; border-left: 2px solid var(--ink);
-  font-size: var(--step--1); line-height: 1.35;
+  position: absolute; bottom: calc(100% - 11rem); z-index: 2; white-space: nowrap;
+  padding: 0 0 0.5rem 0.55rem; border-left: 2px solid var(--ink);
+  font-size: var(--step--1); line-height: 1.3;
 }
 .milestone.past { color: var(--ink-soft); border-left-style: dotted; }
 .milestone.flip { transform: translateX(-100%); border-left: 0; border-right: 2px solid var(--ink);
-  padding: 0 0.6rem 0.6rem 0; text-align: right; }
+  padding: 0 0.55rem 0.5rem 0; text-align: right; }
 .milestone.flip.past { border-right-style: dotted; }
 .milestone time { display: block; white-space: nowrap; font: 700 0.9375rem/1.3 var(--display); color: var(--ink); }
 .milestone.past time { color: var(--ink-soft); }
+.milestone time, .milestone .txt { background: var(--paper); }
+.milestone.level-1 { padding-bottom: 3.4rem; }
+.milestone.level-2 { padding-bottom: 6.3rem; }
 
 .today {
   position: absolute; top: 0.25rem; bottom: 0.25rem; width: 0;
@@ -117,7 +120,9 @@ a { color: inherit; }
 @keyframes today-in { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) { .today { animation: none; } }
 
-.pins { position: absolute; top: 14.25rem; transform: translateX(-0.4rem); }
+.pins { position: absolute; top: 14.25rem; z-index: 2; transform: translateX(-0.4rem); }
+.pins.row-1 { top: 17.25rem; }
+.pins li { background: var(--paper); }
 .pins ul { list-style: none; margin: 0; padding: 0; font-size: var(--step--1); line-height: 1.5; }
 .pins li { display: flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
 .pins.flip { transform: translateX(calc(-100% + 0.4rem)); }
@@ -203,10 +208,6 @@ a { color: inherit; }
 
 .colophon { margin-top: 4rem; padding-top: 1rem; border-top: 1px solid var(--rule);
   font-size: var(--step--1); color: var(--ink-soft); max-width: 75ch; }
-.milestone.lift { bottom: calc(100% - 11rem + 5.25rem); }
-.milestone.lift::after { content: ""; position: absolute; left: -2px; top: 100%; height: 5.25rem;
-  border-left: 2px dotted var(--ink-soft); }
-.milestone.flip.lift::after { left: auto; right: -2px; }
 
 @media (max-width: 47.99rem) {
   .register-scroll { overflow: visible; background: none; border: 0; }
@@ -221,4 +222,3 @@ a { color: inherit; }
   .state-note { max-width: none; }
   .register td[data-label] .cell { min-width: 0; }
 }
-.milestone.lift, .milestone.flip { width: 11rem; }

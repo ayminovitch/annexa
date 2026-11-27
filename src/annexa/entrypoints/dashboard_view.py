@@ -1,3 +1,4 @@
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -130,6 +131,7 @@ class Milestone:
     day: str
     pos: float
     past: bool
+    level: int
 
 
 def obligation_rows(obligations: Sequence[Obligation], today: date) -> list[ObligationRow]:
@@ -164,6 +166,7 @@ def build_system_rows(
     for idx, sys in enumerate(systems, start=1):
         obligations = evaluate_obligations(sys.role, sys.tier, rulepack)
         nxt = _next_obligation(obligations, today)
+        upcoming = nxt is not None and nxt.applies_from > today
         rows.append(
             SystemRow(
                 entry_no=f"{idx:03d}",
@@ -175,31 +178,43 @@ def build_system_rows(
                 state_label=STATE_LABELS[sys.state],
                 freshness_pct=round(sys.freshness * 100),
                 next_obligation=obligation_rows([nxt], today)[0] if nxt else None,
-                ruler_pos=ruler_position(nxt.applies_from) if nxt else None,
+                ruler_pos=ruler_position(nxt.applies_from) if nxt and upcoming else None,
             )
         )
     return rows
+
+
+_ARTICLE = re.compile(r"(Articles?|Annex)\s+([0-9IVX]+)")
+
+
+def short_articles(articles: Sequence[str], limit: int = 1) -> str:
+    seen: list[str] = []
+    for article in articles:
+        match = _ARTICLE.search(article)
+        if match is None:
+            continue
+        label = f"Annex {match.group(2)}" if match.group(1) == "Annex" else f"Art. {match.group(2)}"
+        if label not in seen:
+            seen.append(label)
+    shown = ", ".join(seen[:limit])
+    return shown + (f" +{len(seen) - limit}" if len(seen) > limit else "")
 
 
 def build_milestones(rulepack: RulePack, today: date) -> list[Milestone]:
     by_day: dict[date, list[Obligation]] = {}
     for o in rulepack.obligations:
         by_day.setdefault(o.applies_from, []).append(o)
-    milestones: list[Milestone] = []
-    for day, obs in sorted(by_day.items()):
-        label = obs[0].title if len(obs) == 1 else f"{len(obs)} obligations apply"
-        articles = sorted({o.article.split(" (")[0] for o in obs})
-        article = ", ".join(articles[:3]) + (" and more" if len(articles) > 3 else "")
-        milestones.append(
-            Milestone(
-                label=label,
-                article=article,
-                day=format_day(day),
-                pos=ruler_position(day),
-                past=day <= today,
-            )
+    return [
+        Milestone(
+            label="1 duty" if len(obs) == 1 else f"{len(obs)} duties",
+            article=short_articles([o.article for o in obs]),
+            day=f"{day.day} {day:%b %Y}",
+            pos=ruler_position(day),
+            past=day <= today,
+            level=index % 3,
         )
-    return milestones
+        for index, (day, obs) in enumerate(sorted(by_day.items()))
+    ]
 
 
 def ruler_years() -> list[tuple[int, float]]:

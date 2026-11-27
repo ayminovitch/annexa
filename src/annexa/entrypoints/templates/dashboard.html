@@ -29,7 +29,7 @@
     {% if next_deadline %}
     <h1 id="hero-title">Next deadline: <span class="nowrap">{{ next_deadline.deadline }}.</span></h1>
     <p>
-      <strong>{{ next_deadline.title }}</strong> ({{ next_deadline.article }}) is due
+      <strong>{{ next_deadline.title }}.</strong> {{ next_deadline.article }} applies
       {{ next_deadline.distance }}.
       {% if needs_review %}
       {{ needs_review }} {{ "system needs" if needs_review == 1 else "systems need" }}
@@ -49,14 +49,14 @@
       {% endfor %}
 
       {% for m in milestones %}
-      <div class="milestone{% if m.past %} past{% endif %}{% if m.pos > 60 %} flip{% endif %}{% if loop.index is even %} lift{% endif %}" style="left: {{ m.pos }}%">
+      <div class="milestone level-{{ m.level }}{% if m.past %} past{% endif %}{% if m.pos > 60 %} flip{% endif %}" style="left: {{ m.pos }}%">
         <time>{{ m.day }}</time>
-        {{ m.label }}<br><span class="muted">{{ m.article }}</span>
+        <span class="txt">{{ m.label }}, <span class="muted">{{ m.article }}</span></span>
       </div>
       {% endfor %}
 
       {% for pos, group in systems | selectattr("ruler_pos") | groupby("ruler_pos") %}
-      <div class="pins{% if pos > 60 %} flip{% endif %}" style="left: {{ pos }}%">
+      <div class="pins row-{{ loop.index0 % 2 }}{% if pos > 60 %} flip{% endif %}" style="left: {{ pos }}%">
         <ul>
           {% for s in group %}
           <li><span class="swatch" data-tier="{{ s.tier }}" aria-hidden="true"></span>{{ s.name }}</li>
