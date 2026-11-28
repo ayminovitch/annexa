@@ -1,0 +1,27 @@
+{% extends "console/gate.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<section class="gate-card" aria-labelledby="login-title">
+  <h1 id="login-title">Sign in</h1>
+  {% if error %}<p class="field-error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/console/login" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    <label for="email">Work e-mail</label>
+    <input id="email" name="email" type="email" autocomplete="username" required value="{{ email or '' }}">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <button type="submit">Sign in</button>
+  </form>
+  <p class="aside"><a href="/console/forgot">Forgot your password?</a></p>
+  <details class="sso">
+    <summary>Sign in with your company's identity provider</summary>
+    <form method="post" action="/console/sso" class="stack">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label for="organisation">Organisation ID</label>
+      <input id="organisation" name="organisation" required spellcheck="false" placeholder="Ask your administrator for it">
+      <button type="submit" class="secondary">Continue to single sign-on</button>
+    </form>
+  </details>
+</section>
+{% endblock %}

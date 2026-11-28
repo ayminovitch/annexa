@@ -1,0 +1,35 @@
+{% extends "console/base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block section %}Audit log{% endblock %}
+{% block content %}
+<section class="hero compact" aria-labelledby="audit-title">
+  <h1 id="audit-title">Who changed what, and when.</h1>
+  <p>Every change to systems, users, keys and integrations is recorded here. Entries can't be edited or deleted.</p>
+</section>
+<form method="get" action="/console/audit" class="filter">
+  <label for="action">Action starts with</label>
+  <input id="action" name="action" value="{{ action }}" placeholder="system." spellcheck="false" maxlength="60">
+  <button type="submit" class="secondary">Filter</button>
+</form>
+{% if records %}
+<div class="register-scroll">
+<table class="plain audit">
+  <thead><tr><th scope="col">When (UTC)</th><th scope="col">Actor</th><th scope="col">Action</th><th scope="col">Target</th><th scope="col">Details</th></tr></thead>
+  <tbody>
+    {% for r in records %}
+    <tr>
+      <td class="nowrap">{{ r.occurred_at.strftime("%Y-%m-%d %H:%M:%S") }}</td>
+      <td><code>{{ r.actor.kind }}:{{ r.actor.id[:8] }}</code>{% if r.ip %}<span class="hint">{{ r.ip }}</span>{% endif %}</td>
+      <td><code>{{ r.action }}</code></td>
+      <td>{{ r.target_type }} <code>{{ r.target_id[:8] }}</code></td>
+      <td>{% for k, v in r.details.items() %}<span class="kv">{{ k }}: {{ v }}</span>{% endfor %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if older %}<p class="pager"><a href="/console/audit?before={{ older|urlencode }}{% if action %}&amp;action={{ action|urlencode }}{% endif %}">Older entries</a></p>{% endif %}
+{% else %}
+<p class="empty">No audit entries match.</p>
+{% endif %}
+{% endblock %}

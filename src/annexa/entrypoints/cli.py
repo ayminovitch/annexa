@@ -8,6 +8,13 @@ import typer
 from sqlalchemy import text
 
 from annexa.assessment.application.keyword_classifier import KeywordClassifier
+from annexa.entrypoints.demo_seed import (
+    DEMO_TENANT,
+    ENGINEER_EMAIL,
+    OFFICER_EMAIL,
+    OWNER_EMAIL,
+    seed_demo,
+)
 from annexa.entrypoints.di import Container
 from annexa.evals.runner import (
     DEFAULT_DATASET,
@@ -49,6 +56,19 @@ def bootstrap(
     typer.echo(f"Owner user id:   {result.owner.id}")
     typer.echo(f"CI webhook path: /webhooks/ci/{result.tenant.id}")
     typer.echo(f"CI webhook secret (shown once): {result.webhook_secret}")
+
+
+@app.command("seed-demo", help="Create a demo organisation with sample systems and evidence.")
+def seed_demo_command(
+    password: Annotated[
+        str | None, typer.Option(help="Password for the demo accounts. Random if omitted.")
+    ] = None,
+) -> None:
+    result = _run(lambda c: seed_demo(c, password))
+    typer.echo(f"Organisation:  {DEMO_TENANT} ({result.tenant_id})")
+    typer.echo(f"Systems:       {result.systems}")
+    typer.echo(f"Sign in at /console as {OWNER_EMAIL}, {OFFICER_EMAIL} or {ENGINEER_EMAIL}")
+    typer.echo(f"Password:      {result.password}")
 
 
 @app.command("ingest-act", help="Load the AI Act text, embed it and store it.")

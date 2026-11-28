@@ -299,6 +299,17 @@ class SqlAlchemyEvidenceRepository(TenantScoped, EvidenceRepository):
         )
         return [(TenantId(t), SystemId(sid)) for t, sid in result.all()]
 
+    async def last_recorded(self, system_ids: list[SystemId]) -> dict[SystemId, datetime]:
+        result = await self._session.execute(
+            self._scope(
+                select(EvidenceEntryModel.system_id, func.max(EvidenceEntryModel.recorded_at))
+                .where(EvidenceEntryModel.system_id.in_(system_ids))
+                .group_by(EvidenceEntryModel.system_id),
+                EvidenceEntryModel.tenant_id,
+            )
+        )
+        return {SystemId(sid): at for sid, at in result.all()}
+
     async def purge_through(self, system_id: SystemId, sequence_no: int) -> int:
         await self._session.execute(
             text("SELECT set_config('app.allow_evidence_purge', 'on', true)")

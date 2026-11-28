@@ -1,0 +1,65 @@
+{% extends "console/base.html" %}
+{% block title %}Register{% endblock %}
+{% block content %}
+<section class="hero" aria-labelledby="hero-title">
+  {% if not systems and not state_filter %}
+  <h1 id="hero-title">Start your register.</h1>
+  <p>Describe each AI system your organisation builds or uses. Annexa screens it against the AI Act and lists the obligations and dates that apply.</p>
+  {% elif next_deadline %}
+  <h1 id="hero-title">Next deadline: <span class="nowrap">{{ next_deadline.deadline }}.</span></h1>
+  <p>
+    <strong>{{ next_deadline.title }}.</strong> {{ next_deadline.article }} applies {{ next_deadline.distance }}.
+    {% if needs_review %}
+    {{ needs_review }} {{ "system needs" if needs_review == 1 else "systems need" }} re-review because {{ "its" if needs_review == 1 else "their" }} AI components changed.
+    {% endif %}
+  </p>
+  {% else %}
+  <h1 id="hero-title">No upcoming deadlines for your systems.</h1>
+  {% endif %}
+</section>
+
+{% include "partials/ruler.html" %}
+
+<section aria-labelledby="register-title">
+  <div class="section-head">
+    <h2 id="register-title">Register</h2>
+    <form method="get" action="/console" class="filter">
+      <label for="state">Show</label>
+      <select id="state" name="state" data-autosubmit>
+        <option value="">Active systems</option>
+        {% for st in states %}
+        <option value="{{ st.value }}"{% if st.value == state_filter %} selected{% endif %}>{{ st.value.replace("_", " ")|capitalize }}{% if counts.get(st.value) %} ({{ counts[st.value] }}){% endif %}</option>
+        {% endfor %}
+      </select>
+      <noscript><button type="submit" class="secondary">Filter</button></noscript>
+    </form>
+  </div>
+  {% if systems %}
+  {% include "partials/register.html" %}
+  {% else %}
+  <p class="empty">No systems match this filter.</p>
+  {% endif %}
+</section>
+
+{% if can("systems:write") %}
+<section class="sheet" aria-labelledby="add-title">
+  <h2 id="add-title">Add a system</h2>
+  <form method="post" action="/console/systems" class="grid-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="field">
+      <label for="name">Name</label>
+      <input id="name" name="name" required maxlength="200" placeholder="CV ranking assistant">
+    </div>
+    <div class="field">
+      <label for="repository">Repository <span class="optional">optional</span></label>
+      <input id="repository" name="repository" maxlength="200" placeholder="acme/cv-ranker" spellcheck="false">
+    </div>
+    <div class="field wide">
+      <label for="description">What it does, who uses it and on whom</label>
+      <textarea id="description" name="description" required rows="4" maxlength="4000"></textarea>
+    </div>
+    <div class="actions"><button type="submit">Add to register</button></div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

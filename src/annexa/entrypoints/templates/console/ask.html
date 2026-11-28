@@ -1,0 +1,22 @@
+{% extends "console/base.html" %}
+{% block title %}Ask the Act{% endblock %}
+{% block section %}Ask the Act{% endblock %}
+{% block content %}
+<section class="hero compact" aria-labelledby="ask-title">
+  <h1 id="ask-title">Ask the AI Act.</h1>
+  <p>Answers quote the regulation and cite the articles they come from. They aren't legal advice.</p>
+</section>
+<form id="ask-form" class="ask" action="/console/ask/stream" method="post">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="question">Your question</label>
+  <textarea id="question" name="question" rows="3" maxlength="2000" required placeholder="Does a deployer of a high-risk system need a fundamental rights impact assessment?"></textarea>
+  <div class="actions"><button type="submit">Ask</button></div>
+</form>
+<section id="answer" class="answer" aria-live="polite" hidden>
+  <h2>Answer</h2>
+  <div id="answer-text" class="answer-text"></div>
+  <h3>Sources</h3>
+  <ol id="answer-sources" class="sources"></ol>
+</section>
+<p id="answer-error" class="flash flash-error" role="alert" hidden></p>
+{% endblock %}

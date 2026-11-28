@@ -1,0 +1,43 @@
+{% extends "console/base.html" %}
+{% block title %}Reviews{% endblock %}
+{% block section %}Review queue{% endblock %}
+{% block content %}
+<section class="hero compact" aria-labelledby="rev-title">
+  <h1 id="rev-title">{% if queue %}{{ queue|length }} {{ "proposal waits" if queue|length == 1 else "proposals wait" }} for review.{% else %}Nothing to review.{% endif %}</h1>
+  <p>Every classification is screened automatically and stays a proposal until a compliance officer approves it.</p>
+</section>
+{% if queue %}
+<ul class="queue">
+  {% for item in queue %}
+  <li>
+    <a href="/console/systems/{{ item.system.id }}" class="queue-link">
+      <span class="name">{{ item.system.name }}</span>
+      <span class="tier-cell"><span class="swatch" data-tier="{{ item.assessment.screening.risk_tier.value }}" aria-hidden="true"></span>{{ tier_labels[item.assessment.screening.risk_tier.value] }}</span>
+      <span class="hint">Screened {{ item.assessment.created_at.strftime("%-d %b %Y") }}</span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+<section class="sheet" aria-labelledby="impact-title">
+  <h2 id="impact-title">Decided under an older rule pack</h2>
+  {% if impact %}
+  <p>These systems were approved under an earlier rule pack than {{ rulepack_version }}. Request a new assessment where the change matters.</p>
+  <table class="plain">
+    <thead><tr><th scope="col">System</th><th scope="col">Decided under</th><th scope="col">Obligations now</th></tr></thead>
+    <tbody>
+      {% for row in impact %}
+      <tr>
+        <td><a href="/console/systems/{{ row.system_id }}">{{ row.system_name }}</a></td>
+        <td>{{ row.decided_under }}</td>
+        <td>{{ row.obligation_count }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">Every approved system was decided under rule pack {{ rulepack_version }}.</p>
+  {% endif %}
+</section>
+{% endblock %}

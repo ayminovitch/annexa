@@ -1,0 +1,25 @@
+{% extends "console/base.html" %}
+{% block title %}Incidents{% endblock %}
+{% block section %}Serious incidents{% endblock %}
+{% block content %}
+<section class="hero compact" aria-labelledby="inc-title">
+  <h1 id="inc-title">Serious incidents</h1>
+  <p>Article 73 gives providers 15 days to report a serious incident, 10 days after a death and 2 days for critical infrastructure or widespread infringements. The clock starts when you become aware.</p>
+</section>
+<div class="section-head">
+  <h2>{{ (status_filter or "all")|capitalize }} incidents</h2>
+  <form method="get" action="/console/incidents" class="filter">
+    <label for="status">Show</label>
+    <select id="status" name="status" data-autosubmit>
+      <option value="">All</option>
+      {% for st in statuses %}<option value="{{ st.value }}"{% if st.value == status_filter %} selected{% endif %}>{{ st.value|capitalize }}</option>{% endfor %}
+    </select>
+    <noscript><button type="submit" class="secondary">Filter</button></noscript>
+  </form>
+</div>
+{% if incidents %}
+{% include "console/_incident_list.html" %}
+{% else %}
+<p class="empty">No incidents here. Record one from the system's page.</p>
+{% endif %}
+{% endblock %}

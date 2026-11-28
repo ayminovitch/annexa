@@ -6,10 +6,12 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from annexa.entrypoints.di import Container
+from annexa.entrypoints.http import console_support
 from annexa.entrypoints.http.errors import install_error_handlers
 from annexa.entrypoints.http.middleware import RequestContextMiddleware
 from annexa.entrypoints.http.routes import (
     compliance,
+    console,
     dashboard,
     evidence,
     health,
@@ -45,6 +47,7 @@ def create_app(container_factory: Callable[[], Container] = Container) -> FastAP
     )
     app.state.container = container
     install_error_handlers(app)
+    console_support.install(app)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.trusted_hosts)
     app.add_middleware(
         RequestContextMiddleware,
@@ -59,6 +62,7 @@ def create_app(container_factory: Callable[[], Container] = Container) -> FastAP
         regulation,
         integrations,
         compliance,
+        console,
         dashboard,
     ):
         app.include_router(module.router)

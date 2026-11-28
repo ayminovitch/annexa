@@ -1,0 +1,214 @@
+{% extends "console/base.html" %}
+{% block title %}{{ system.name }}{% endblock %}
+{% block content %}
+<article class="system">
+  <header class="system-head">
+    <p class="crumb"><a href="/console">Register</a></p>
+    <h1>{{ system.name }}</h1>
+    <dl class="facts">
+      <div><dt>Status</dt><dd><span class="state" data-state="{{ system.state.value }}">{{ state_labels[system.state.value] }}</span></dd></div>
+      <div><dt>Risk tier</dt><dd><span class="tier-cell"><span class="swatch" data-tier="{{ system.risk_tier.value }}" aria-hidden="true"></span>{{ tier_labels[system.risk_tier.value] }}</span>{% if system.article_6_3_exempt %} <span class="badge">Article 6(3) exempt</span>{% endif %}</dd></div>
+      <div><dt>Your role</dt><dd>{{ role_labels[system.provider_role.value] }}</dd></div>
+      {% if system.repository %}<div><dt>Repository</dt><dd><code>{{ system.repository }}</code></dd></div>{% endif %}
+    </dl>
+    <p class="description">{{ system.description }}</p>
+  </header>
+
+  {% if system.state.value == "stale" %}
+  <p class="flash flash-error" role="status">The AI components in this system's repository changed after it was approved. Request a new assessment.</p>
+  {% endif %}
+
+  <section class="sheet" aria-labelledby="assess-title">
+    <div class="section-head">
+      <h2 id="assess-title">Assessment</h2>
+      {% if can("systems:write") and not pending and system.state.value != "retired" %}
+      <form method="post" action="/console/systems/{{ system.id }}/assessments">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit">{{ "Request a new assessment" if assessments else "Screen this system" }}</button>
+      </form>
+      {% endif %}
+    </div>
+
+    {% if pending %}
+    <div class="proposal">
+      <h3>Proposed classification</h3>
+      <p class="proposal-tier"><span class="swatch" data-tier="{{ pending.screening.risk_tier.value }}" aria-hidden="true"></span>{{ tier_labels[pending.screening.risk_tier.value] }}, as {{ role_labels[pending.screening.provider_role.value]|lower }}</p>
+      <p>{{ pending.screening.justification }}</p>
+      {% if pending.screening.references %}<p class="hint">Cited: {{ pending.screening.references|join(", ") }}</p>{% endif %}
+      <p class="hint">Screened by the {{ pending.screening.method.value }} classifier against rule pack {{ pending.rulepack_version }}.</p>
+
+      {% if can("systems:approve") %}
+      <form method="post" action="/console/systems/{{ system.id }}/assessments/{{ pending.id }}/decision" class="grid-form decision">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="field">
+          <label for="risk_tier">Final risk tier</label>
+          <select id="risk_tier" name="risk_tier">
+            <option value="">Keep the proposal</option>
+            {% for t in tiers %}<option value="{{ t.value }}">{{ tier_labels[t.value] }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="provider_role">Your role</label>
+          <select id="provider_role" name="provider_role">
+            <option value="">Keep the proposal</option>
+            {% for r in roles %}<option value="{{ r.value }}">{{ role_labels[r.value] }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field wide">
+          <label for="note">Decision note</label>
+          <textarea id="note" name="note" required rows="3" maxlength="2000" placeholder="Why this classification is right"></textarea>
+        </div>
+        {% if pending.screening.risk_tier.value == "high_risk" %}
+        <details class="field wide">
+          <summary>Claim the Article 6(3) exemption</summary>
+          <p class="hint">An Annex III system is not high-risk when it doesn't materially influence decisions about people. Record why, then pick a lower tier above.</p>
+          <label for="article_6_3_rationale">Rationale</label>
+          <textarea id="article_6_3_rationale" name="article_6_3_rationale" rows="3" minlength="40" maxlength="4000"></textarea>
+          <label class="check"><input type="checkbox" name="profiles_natural_persons"> The system profiles natural persons</label>
+        </details>
+        {% endif %}
+        <div class="actions">
+          <button type="submit" name="decision" value="approve">Approve</button>
+          <button type="submit" name="decision" value="reject" class="secondary">Reject</button>
+        </div>
+      </form>
+      {% else %}
+      <p class="hint">A compliance officer needs to review this proposal.</p>
+      {% endif %}
+    </div>
+    {% elif not assessments %}
+    <p class="empty">This system hasn't been screened yet.</p>
+    {% endif %}
+
+    {% set decided = assessments|rejectattr("status.value", "equalto", "pending_review")|list %}
+    {% if decided %}
+    <table class="plain">
+      <caption>History</caption>
+      <thead><tr><th scope="col">Decided</th><th scope="col">Outcome</th><th scope="col">Tier</th><th scope="col">Note</th></tr></thead>
+      <tbody>
+        {% for a in decided %}
+        <tr>
+          <td>{{ a.decided_at.strftime("%-d %b %Y") if a.decided_at else "" }}</td>
+          <td>{{ a.status.value|capitalize }}{% if a.overridden %} <span class="badge">changed by reviewer</span>{% endif %}</td>
+          <td>{{ tier_labels[(a.final_tier or a.screening.risk_tier).value] }}</td>
+          <td>{{ a.decision_note or "" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </section>
+
+  <section class="sheet" aria-labelledby="obl-title">
+    <h2 id="obl-title">Obligations</h2>
+    {% if obligations %}
+    <ul class="obligations">
+      {% for o in obligations %}
+      <li class="{{ 'in-force' if o.in_force else 'upcoming' }}">
+        <span class="when">{{ "In force" if o.in_force else o.applies_from.strftime("%-d %b %Y") }}</span>
+        <span class="what"><a href="{{ o.source }}" rel="noopener" target="_blank">{{ o.article }}</a> {{ o.title }}{% if o.note %}<span class="hint">{{ o.note }}</span>{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">No obligations apply until the system is classified.</p>
+    {% endif %}
+    {% if can("documents:read") and system.risk_tier.value != "unclassified" %}
+    <p class="downloads">
+      Draft documents:
+      <a href="/console/systems/{{ system.id }}/documents/annex_iv">Annex IV technical documentation</a>,
+      <a href="/console/systems/{{ system.id }}/documents/fria">Article 27 FRIA</a>,
+      <a href="/console/systems/{{ system.id }}/documents/transparency_notice">Article 50 notice</a>,
+      <a href="/console/systems/{{ system.id }}/registration">Annex VIII registration data</a>.
+    </p>
+    {% endif %}
+  </section>
+
+  {% if ledger %}
+  <section class="sheet" aria-labelledby="ledger-title">
+    <h2 id="ledger-title">Evidence ledger</h2>
+    {% if ledger.entries == 0 and ledger.first_sequence <= 1 %}
+    <p class="empty">No evidence recorded yet. Send decisions from your system to <code>POST /evidence</code> with an API key.</p>
+    {% else %}
+    <p class="ledger-verdict {{ 'ok' if ledger.valid else 'broken' }}">
+      {% if ledger.valid %}
+      Chain verified: {{ ledger.entries }} {{ "entry" if ledger.entries == 1 else "entries" }}{% if ledger.first_sequence > 1 %} from #{{ ledger.first_sequence }} (older entries passed retention){% endif %}{% if ledger.checkpoints_verified %}, {{ ledger.checkpoints_verified }} signed {{ "checkpoint" if ledger.checkpoints_verified == 1 else "checkpoints" }}{% endif %}.
+      {% else %}
+      Chain broken{% if ledger.broken_at %} at entry #{{ ledger.broken_at }}{% endif %}. {{ ledger.reason or "" }} {% if ledger.checkpoint_failures %}Checkpoint mismatch: {{ ledger.checkpoint_failures|join(", ") }}.{% endif %}
+      {% endif %}
+    </p>
+    <p class="hash">Merkle root <code>{{ ledger.merkle_root }}</code></p>
+    {% if entries %}
+    <div class="table-scroll">
+    <table class="plain nowrap-table">
+      <caption>Latest entries</caption>
+      <thead><tr><th scope="col">#</th><th scope="col">Recorded</th><th scope="col">Model</th><th scope="col">Outcome</th><th scope="col">Human override</th></tr></thead>
+      <tbody>
+        {% for e in entries %}
+        <tr>
+          <td>{{ e.fields.sequence_no }}</td>
+          <td>{{ e.fields.recorded_at.strftime("%-d %b %Y %H:%M") }}</td>
+          <td>{{ e.fields.model }} {{ e.fields.model_version }}</td>
+          <td>{{ e.fields.decision_outcome }}</td>
+          <td>{{ "Yes" if e.fields.human_override else "No" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% endif %}
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="sheet" aria-labelledby="inc-title">
+    <h2 id="inc-title">Serious incidents</h2>
+    {% if incidents %}
+    {% include "console/_incident_list.html" %}
+    {% else %}
+    <p class="empty">No incidents recorded for this system.</p>
+    {% endif %}
+    {% if can("systems:write") and system.state.value != "retired" %}
+    <details class="open-incident">
+      <summary>Record a serious incident</summary>
+      <form method="post" action="/console/systems/{{ system.id }}/incidents" class="grid-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="field wide">
+          <label for="inc-title-in">What happened</label>
+          <input id="inc-title-in" name="title" required maxlength="200">
+        </div>
+        <div class="field">
+          <label for="severity">Severity</label>
+          <select id="severity" name="severity">
+            <option value="serious">Serious incident: 15 days to report</option>
+            <option value="widespread_infringement">Widespread infringement: 2 days</option>
+            <option value="critical_infrastructure">Critical infrastructure disruption: 2 days</option>
+            <option value="death">Death of a person: 10 days</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="occurred_at">Happened at (UTC)</label>
+          <input id="occurred_at" name="occurred_at" type="datetime-local" required>
+        </div>
+        <div class="field">
+          <label for="aware_at">You learned about it at (UTC)</label>
+          <input id="aware_at" name="aware_at" type="datetime-local" required>
+        </div>
+        <div class="field wide">
+          <label for="inc-desc">Details <span class="optional">optional</span></label>
+          <textarea id="inc-desc" name="description" rows="3" maxlength="8000"></textarea>
+        </div>
+        <div class="actions"><button type="submit">Open incident</button></div>
+      </form>
+    </details>
+    {% endif %}
+  </section>
+
+  {% if can("systems:write") and system.state.value != "retired" %}
+  <form method="post" action="/console/systems/{{ system.id }}/retire" class="retire" data-confirm="Retire {{ system.name }}? It leaves the register but its evidence stays.">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" class="danger">Retire this system</button>
+  </form>
+  {% endif %}
+</article>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "console/gate.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<section class="gate-card" aria-labelledby="error-title">
+  <h1 id="error-title">{{ title }}</h1>
+  <p>{{ detail }}</p>
+  <p class="aside"><a href="/console">Back to the register</a></p>
+</section>
+{% endblock %}

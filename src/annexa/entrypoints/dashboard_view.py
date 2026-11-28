@@ -38,37 +38,39 @@ ROLE_LABELS: dict[ProviderRole, str] = {
 
 
 @dataclass(frozen=True, kw_only=True)
-class DemoSystem:
+class RegisterEntry:
     name: str
     role: ProviderRole
     tier: RiskTier
     state: SystemState
-    freshness: float
+    freshness: float | None
+    href: str | None = None
+    article_6_3_exempt: bool = False
 
 
-DEMO_SYSTEMS: tuple[DemoSystem, ...] = (
-    DemoSystem(
+DEMO_SYSTEMS: tuple[RegisterEntry, ...] = (
+    RegisterEntry(
         name="Candidate Screener",
         role=ProviderRole.PROVIDER,
         tier=RiskTier.HIGH_RISK,
         state=SystemState.STALE,
         freshness=0.50,
     ),
-    DemoSystem(
+    RegisterEntry(
         name="HR Policy Chatbot",
         role=ProviderRole.DEPLOYER,
         tier=RiskTier.TRANSPARENCY_RISK,
         state=SystemState.APPROVED,
         freshness=0.93,
     ),
-    DemoSystem(
+    RegisterEntry(
         name="Salary Fairness Analyzer",
         role=ProviderRole.PROVIDER,
         tier=RiskTier.HIGH_RISK,
         state=SystemState.APPROVED,
         freshness=0.90,
     ),
-    DemoSystem(
+    RegisterEntry(
         name="Internal Email Summarizer",
         role=ProviderRole.DEPLOYER,
         tier=RiskTier.MINIMAL_RISK,
@@ -119,7 +121,8 @@ class SystemRow:
     tier_label: str
     state: str
     state_label: str
-    freshness_pct: int
+    freshness_pct: int | None
+    href: str | None
     next_obligation: ObligationRow | None
     ruler_pos: float | None
 
@@ -160,11 +163,13 @@ def _next_obligation(obligations: Sequence[Obligation], today: date) -> Obligati
 
 
 def build_system_rows(
-    systems: Sequence[DemoSystem], rulepack: RulePack, today: date
+    systems: Sequence[RegisterEntry], rulepack: RulePack, today: date
 ) -> list[SystemRow]:
     rows: list[SystemRow] = []
     for idx, sys in enumerate(systems, start=1):
-        obligations = evaluate_obligations(sys.role, sys.tier, rulepack)
+        obligations = evaluate_obligations(
+            sys.role, sys.tier, rulepack, article_6_3_exempt=sys.article_6_3_exempt
+        )
         nxt = _next_obligation(obligations, today)
         upcoming = nxt is not None and nxt.applies_from > today
         rows.append(
@@ -176,7 +181,8 @@ def build_system_rows(
                 tier_label=TIER_LABELS[sys.tier],
                 state=sys.state.value,
                 state_label=STATE_LABELS[sys.state],
-                freshness_pct=round(sys.freshness * 100),
+                freshness_pct=None if sys.freshness is None else round(sys.freshness * 100),
+                href=sys.href,
                 next_obligation=obligation_rows([nxt], today)[0] if nxt else None,
                 ruler_pos=ruler_position(nxt.applies_from) if nxt and upcoming else None,
             )

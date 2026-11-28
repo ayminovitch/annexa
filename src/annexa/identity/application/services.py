@@ -378,6 +378,13 @@ class AuthService:
             )
             await uow.commit()
 
+    async def mfa_enabled(self, actor: Principal) -> bool:
+        if actor.user_id is None:
+            return False
+        async with self._uow_factory(actor.tenant_id) as uow:
+            user = await uow.users.get(actor.user_id)
+        return bool(user and user.mfa_enabled)
+
     async def start_mfa_setup(self, actor: Principal) -> MfaSetup:
         if actor.user_id is None:
             raise PermissionDeniedError("Only users can enrol in MFA.")

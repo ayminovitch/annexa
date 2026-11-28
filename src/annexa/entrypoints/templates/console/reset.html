@@ -1,0 +1,16 @@
+{% extends "console/gate.html" %}
+{% block title %}Choose a new password{% endblock %}
+{% block content %}
+<section class="gate-card" aria-labelledby="reset-title">
+  <h1 id="reset-title">Choose a new password</h1>
+  {% if error %}<p class="field-error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/console/reset" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="token" value="{{ token }}">
+    <label for="new_password">New password</label>
+    <input id="new_password" name="new_password" type="password" autocomplete="new-password" minlength="12" required aria-describedby="pw-hint">
+    <p id="pw-hint" class="hint">At least 12 characters. Every device signed in to your account is signed out.</p>
+    <button type="submit">Save password</button>
+  </form>
+</section>
+{% endblock %}

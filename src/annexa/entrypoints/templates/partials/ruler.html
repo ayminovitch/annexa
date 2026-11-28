@@ -1,0 +1,28 @@
+  <div class="ruler-scroll" role="region" aria-label="AI Act deadline timeline, August 2024 to December 2028" tabindex="0">
+    <div class="ruler">
+      <div class="ruler-axis"></div>
+      {% for year, pos in years %}
+      <span class="ruler-year" style="left: {{ pos }}%">{{ year }}</span>
+      {% endfor %}
+
+      {% for m in milestones %}
+      <div class="milestone level-{{ m.level }}{% if m.past %} past{% endif %}{% if m.pos > 60 %} flip{% endif %}" style="left: {{ m.pos }}%">
+        <time>{{ m.day }}</time>
+        <span class="txt">{{ m.label }}, <span class="muted">{{ m.article }}</span></span>
+      </div>
+      {% endfor %}
+
+      {% for pos, group in systems | selectattr("ruler_pos") | groupby("ruler_pos") %}
+      <div class="pins row-{{ loop.index0 % 2 }}{% if pos > 60 %} flip{% endif %}" style="left: {{ pos }}%">
+        <ul>
+          {% for s in group %}
+          <li><span class="swatch" data-tier="{{ s.tier }}" aria-hidden="true"></span>{{ s.name }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
+
+      <div class="today" id="ruler-today" style="left: {{ today_pos }}%"><span>Today, {{ today_label }}</span></div>
+    </div>
+  </div>
+

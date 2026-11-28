@@ -1,0 +1,792 @@
+import base64
+import io
+import json
+import uuid
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime
+from typing import Annotated, Any
+
+import segno
+from fastapi import APIRouter, Form, Query, Request
+from fastapi.responses import HTMLResponse, PlainTextResponse, Response, StreamingResponse
+from fastapi.templating import Jinja2Templates
+
+from annexa.assessment.domain.entities import AssessmentStatus
+from annexa.compliance.domain.incidents import IncidentSeverity, IncidentStatus
+from annexa.entrypoints import dashboard_view
+from annexa.entrypoints.dashboard_view import RegisterEntry
+from annexa.entrypoints.di import Container
+from annexa.entrypoints.http.console_support import (
+    ConsolePrincipal,
+    ConsoleRenderer,
+    Csrf,
+    done,
+    redirect,
+    safe_next,
+)
+from annexa.entrypoints.http.deps import ContainerDep, client_ip, enforce_rate_limit
+from annexa.entrypoints.http.routes.regulation import _frames
+from annexa.entrypoints.http.session import (
+    REFRESH_COOKIE,
+    clear_session_cookies,
+    set_session_cookies,
+)
+from annexa.entrypoints.paths import TEMPLATES_DIR
+from annexa.identity.application.services import TokenPair
+from annexa.identity.domain.entities import Permission, Principal, Role
+from annexa.inventory.domain.entities import AISystem
+from annexa.inventory.domain.value_objects import ProviderRole, RiskTier, SystemState
+from annexa.rules.application.engine import evaluate_obligations
+from annexa.shared.domain.exceptions import AuthenticationError, DomainError
+from annexa.shared.domain.ids import ApiKeyId, AssessmentId, IncidentId, SystemId, UserId
+
+templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+templates.env.globals.update(
+    tier_labels={t.value: label for t, label in dashboard_view.TIER_LABELS.items()},
+    role_labels={r.value: label for r, label in dashboard_view.ROLE_LABELS.items()},
+    state_labels={
+        "draft": "Draft",
+        "in_review": "In review",
+        "approved": "Approved",
+        "stale": "Needs re-review",
+        "retired": "Retired",
+    },
+)
+render = ConsoleRenderer(templates)
+router = APIRouter(prefix="/console", include_in_schema=False)
+
+STALE_AFTER_DAYS = 30
+FieldStr = Annotated[str, Form()]
+OptionalStr = Annotated[str, Form()]
+
+
+def _secure(container: Container) -> bool:
+    return container.settings.is_production
+
+
+def _signed_in(container: Container, location: str, tokens: TokenPair) -> Response:
+    response = redirect(location)
+    set_session_cookies(response, tokens, secure=_secure(container))
+    return response
+
+
+def _freshness(system: AISystem, last: datetime | None, now: datetime) -> float | None:
+    if last is None:
+        return None
+    age_days = max(0.0, (now - last).total_seconds() / 86400)
+    score = max(0.0, 1.0 - age_days / STALE_AFTER_DAYS)
+    if system.state == SystemState.STALE:
+        score = min(score, 0.5)
+    return round(score, 2)
+
+
+def _qr_svg(uri: str) -> str:
+    buffer = io.BytesIO()
+    segno.make(uri, error="m").save(buffer, kind="svg", scale=5, border=2, dark="#14120f")
+    return "data:image/svg+xml;base64," + base64.b64encode(buffer.getvalue()).decode()
+
+
+@router.get("/login", response_class=HTMLResponse)
+async def login_page(
+    request: Request, container: ContainerDep, next: str | None = None
+) -> Response:
+    return render.page(request, container, "console/login.html", {"next": safe_next(next)})
+
+
+@router.post("/login", dependencies=[Csrf])
+async def login(
+    request: Request,
+    container: ContainerDep,
+    email: FieldStr,
+    password: FieldStr,
+    next: Annotated[str, Form()] = "/console",
+) -> Response:
+    await enforce_rate_limit(
+        container, f"login:{client_ip(request)}", container.settings.rate_limit_login_per_minute
+    )
+    target = safe_next(next)
+    try:
+        result = await container.auth.login(email, password)
+    except AuthenticationError as exc:
+        return render.page(
+            request,
+            container,
+            "console/login.html",
+            {"next": target, "email": email, "error": exc.detail},
+            status_code=401,
+        )
+    if result.tokens is None:
+        return render.page(
+            request,
+            container,
+            "console/mfa.html",
+            {"next": target, "mfa_token": result.mfa_token},
+        )
+    return _signed_in(container, target, result.tokens)
+
+
+@router.post("/login/mfa", dependencies=[Csrf])
+async def login_mfa(
+    request: Request,
+    container: ContainerDep,
+    mfa_token: FieldStr,
+    code: FieldStr,
+    next: Annotated[str, Form()] = "/console",
+) -> Response:
+    await enforce_rate_limit(
+        container, f"login:{client_ip(request)}", container.settings.rate_limit_login_per_minute
+    )
+    target = safe_next(next)
+    try:
+        tokens = await container.auth.complete_mfa(mfa_token, code.replace(" ", ""))
+    except AuthenticationError as exc:
+        return render.page(
+            request,
+            container,
+            "console/mfa.html",
+            {"next": target, "mfa_token": mfa_token, "error": exc.detail},
+            status_code=401,
+        )
+    return _signed_in(container, target, tokens)
+
+
+@router.post("/sso", dependencies=[Csrf])
+async def sso(organisation: FieldStr) -> Response:
+    try:
+        tenant = uuid.UUID(organisation.strip())
+    except ValueError:
+        return redirect("/console/login?sso=invalid")
+    return redirect(f"/auth/oidc/{tenant}/login")
+
+
+@router.get("/refresh")
+async def refresh(request: Request, container: ContainerDep, next: str | None = None) -> Response:
+    raw = request.cookies.get(REFRESH_COOKIE)
+    target = safe_next(next)
+    if raw:
+        try:
+            tokens = await container.auth.refresh(raw)
+        except AuthenticationError:
+            pass
+        else:
+            return _signed_in(container, target, tokens)
+    response = redirect(f"/console/login?next={target}")
+    clear_session_cookies(response)
+    return response
+
+
+@router.post("/logout", dependencies=[Csrf])
+async def logout(request: Request, container: ContainerDep) -> Response:
+    raw = request.cookies.get(REFRESH_COOKIE)
+    if raw:
+        await container.auth.logout(raw)
+    response = redirect("/console/login")
+    clear_session_cookies(response)
+    return response
+
+
+@router.get("/forgot", response_class=HTMLResponse)
+async def forgot_page(request: Request, container: ContainerDep) -> Response:
+    return render.page(request, container, "console/forgot.html", {})
+
+
+@router.post("/forgot", dependencies=[Csrf])
+async def forgot(request: Request, container: ContainerDep, email: FieldStr) -> Response:
+    await enforce_rate_limit(
+        container, f"reset:{client_ip(request)}", container.settings.rate_limit_login_per_minute
+    )
+    await container.auth.request_password_reset(email)
+    return render.page(request, container, "console/forgot.html", {"sent": True})
+
+
+@router.get("/reset", response_class=HTMLResponse)
+async def reset_page(request: Request, container: ContainerDep, token: str = "") -> Response:
+    return render.page(request, container, "console/reset.html", {"token": token})
+
+
+@router.post("/reset", dependencies=[Csrf])
+async def reset(
+    request: Request, container: ContainerDep, token: FieldStr, new_password: FieldStr
+) -> Response:
+    try:
+        await container.auth.reset_password(token, new_password)
+    except DomainError as exc:
+        return render.page(
+            request,
+            container,
+            "console/reset.html",
+            {"token": token, "error": exc.detail},
+            status_code=422,
+        )
+    response = done(container, "/console/login", "Password changed. Sign in with the new one.")
+    clear_session_cookies(response)
+    return response
+
+
+@router.get("", response_class=HTMLResponse)
+async def overview(
+    request: Request,
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    state: SystemState | None = None,
+) -> Response:
+    page = await container.register.list_systems(principal, limit=200, offset=0, state=state)
+    now = container.clock.now()
+    last = (
+        await container.evidence.last_recorded(principal, [s.id for s in page.items])
+        if principal.can(Permission.EVIDENCE_READ)
+        else {}
+    )
+    entries = [
+        RegisterEntry(
+            name=s.name,
+            role=s.provider_role,
+            tier=s.risk_tier,
+            state=s.state,
+            freshness=_freshness(s, last.get(s.id), now),
+            href=f"/console/systems/{s.id}",
+            article_6_3_exempt=s.article_6_3_exempt,
+        )
+        for s in page.items
+        if s.state != SystemState.RETIRED or state == SystemState.RETIRED
+    ]
+    today = now.date()
+    rows = dashboard_view.build_system_rows(entries, container.rulepack, today)
+    counts: dict[str, int] = {}
+    for s in page.items:
+        counts[s.state.value] = counts.get(s.state.value, 0) + 1
+    return render.page(
+        request,
+        container,
+        "console/overview.html",
+        {
+            "systems": rows,
+            "milestones": dashboard_view.build_milestones(container.rulepack, today),
+            "today_label": dashboard_view.format_day(today),
+            "today_pos": dashboard_view.ruler_position(today),
+            "years": dashboard_view.ruler_years(),
+            "next_deadline": dashboard_view.soonest_upcoming(rows),
+            "needs_review": sum(1 for r in rows if r.state == "stale"),
+            "rulepack_version": container.rulepack.version,
+            "counts": counts,
+            "total": page.total,
+            "state_filter": state.value if state else None,
+            "states": list(SystemState),
+        },
+        principal=principal,
+        active="/console",
+    )
+
+
+@router.post("/systems", dependencies=[Csrf])
+async def create_system(
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    name: FieldStr,
+    description: FieldStr,
+    repository: Annotated[str, Form()] = "",
+) -> Response:
+    try:
+        system = await container.register.create_system(
+            principal,
+            name=name,
+            description=description,
+            repository=repository or None,
+        )
+    except DomainError as exc:
+        return done(container, "/console", exc.detail, "error")
+    return done(container, f"/console/systems/{system.id}", "System added to the register.")
+
+
+async def _system_context(
+    container: Container, principal: Principal, system_id: SystemId
+) -> dict[str, Any]:
+    system = await container.register.get_system(principal, system_id)
+    today = container.clock.now().date()
+    obligations = [
+        {
+            "id": o.id,
+            "title": o.title,
+            "article": o.article,
+            "applies_from": o.applies_from,
+            "in_force": o.applies_from <= today,
+            "source": str(o.source),
+            "note": o.note,
+        }
+        for o in evaluate_obligations(
+            system.provider_role,
+            system.risk_tier,
+            container.rulepack,
+            article_6_3_exempt=system.article_6_3_exempt,
+        )
+    ]
+    assessments = await container.register.list_assessments(principal, system_id)
+    pending = next((a for a in assessments if a.status == AssessmentStatus.PENDING_REVIEW), None)
+    ledger: dict[str, Any] | None = None
+    entries: list[Any] = []
+    if principal.can(Permission.EVIDENCE_READ):
+        report = await container.evidence.verify(principal, system_id)
+        head = report.first_sequence + report.chain.entry_count - 1
+        entries = list(
+            reversed(
+                await container.evidence.list_entries(
+                    principal, system_id, after_sequence=max(0, head - 10), limit=10
+                )
+            )
+        )
+        ledger = {
+            "valid": report.valid,
+            "entries": report.chain.entry_count,
+            "first_sequence": report.first_sequence,
+            "merkle_root": report.chain.merkle_root,
+            "head_hash": report.chain.head_hash,
+            "broken_at": report.chain.broken_at_sequence,
+            "reason": report.chain.reason,
+            "checkpoints_verified": report.checkpoints_verified,
+            "checkpoint_failures": report.checkpoint_failures,
+        }
+    incidents = [
+        i for i in await container.compliance.list_incidents(principal) if i.system_id == system_id
+    ]
+    return {
+        "system": system,
+        "obligations": obligations,
+        "assessments": assessments,
+        "pending": pending,
+        "ledger": ledger,
+        "entries": entries,
+        "incidents": incidents,
+        "now": container.clock.now(),
+        "today": today,
+        "tiers": [t for t in RiskTier if t != RiskTier.UNCLASSIFIED],
+        "roles": list(ProviderRole),
+        "severities": list(IncidentSeverity),
+    }
+
+
+@router.get("/systems/{system_id}", response_class=HTMLResponse)
+async def system_detail(
+    system_id: uuid.UUID, request: Request, principal: ConsolePrincipal, container: ContainerDep
+) -> Response:
+    context = await _system_context(container, principal, SystemId(system_id))
+    return render.page(
+        request, container, "console/system.html", context, principal=principal, active="/console"
+    )
+
+
+@router.post("/systems/{system_id}/assessments", dependencies=[Csrf])
+async def request_assessment(
+    system_id: uuid.UUID, principal: ConsolePrincipal, container: ContainerDep
+) -> Response:
+    location = f"/console/systems/{system_id}"
+    try:
+        await container.register.request_assessment(principal, SystemId(system_id))
+    except DomainError as exc:
+        return done(container, location, exc.detail, "error")
+    return done(container, location, "Screening finished. The proposal is waiting for review.")
+
+
+@router.post("/systems/{system_id}/assessments/{assessment_id}/decision", dependencies=[Csrf])
+async def decide(
+    system_id: uuid.UUID,
+    assessment_id: uuid.UUID,
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    decision: FieldStr,
+    note: FieldStr,
+    risk_tier: Annotated[str, Form()] = "",
+    provider_role: Annotated[str, Form()] = "",
+    article_6_3_rationale: Annotated[str, Form()] = "",
+    profiles_natural_persons: Annotated[str, Form()] = "",
+) -> Response:
+    location = f"/console/systems/{system_id}"
+    try:
+        await container.register.decide_assessment(
+            principal,
+            SystemId(system_id),
+            AssessmentId(assessment_id),
+            approve=decision == "approve",
+            note=note,
+            tier=RiskTier(risk_tier) if risk_tier else None,
+            role=ProviderRole(provider_role) if provider_role else None,
+            article_6_3_rationale=article_6_3_rationale or None,
+            profiles_natural_persons=profiles_natural_persons == "on",
+        )
+    except (DomainError, ValueError) as exc:
+        detail = exc.detail if isinstance(exc, DomainError) else "Pick a valid option."
+        return done(container, location, detail, "error")
+    verb = "approved" if decision == "approve" else "rejected"
+    return done(container, location, f"Assessment {verb}.")
+
+
+@router.post("/systems/{system_id}/retire", dependencies=[Csrf])
+async def retire(
+    system_id: uuid.UUID, principal: ConsolePrincipal, container: ContainerDep
+) -> Response:
+    try:
+        await container.register.retire_system(principal, SystemId(system_id))
+    except DomainError as exc:
+        return done(container, f"/console/systems/{system_id}", exc.detail, "error")
+    return done(container, "/console", "System retired. Its evidence stays in the ledger.")
+
+
+@router.get("/systems/{system_id}/documents/{doc_type}")
+async def document(
+    system_id: uuid.UUID, doc_type: str, principal: ConsolePrincipal, container: ContainerDep
+) -> Response:
+    generated = await container.documents.generate(principal, SystemId(system_id), doc_type)
+    return PlainTextResponse(
+        generated.to_markdown(),
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{doc_type}-{system_id}.md"'},
+    )
+
+
+@router.get("/systems/{system_id}/registration")
+async def registration(
+    system_id: uuid.UUID, principal: ConsolePrincipal, container: ContainerDep
+) -> Response:
+    data = await container.compliance.registration_export(principal, SystemId(system_id))
+    return Response(
+        json.dumps(data, indent=2, default=str),
+        media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="annex-viii-{system_id}.json"'},
+    )
+
+
+@router.post("/systems/{system_id}/incidents", dependencies=[Csrf])
+async def open_incident(
+    system_id: uuid.UUID,
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    title: FieldStr,
+    severity: FieldStr,
+    occurred_at: FieldStr,
+    aware_at: FieldStr,
+    description: Annotated[str, Form()] = "",
+) -> Response:
+    location = f"/console/systems/{system_id}"
+    try:
+        await container.compliance.open_incident(
+            principal,
+            SystemId(system_id),
+            title=title,
+            description=description,
+            severity=IncidentSeverity(severity),
+            occurred_at=datetime.fromisoformat(occurred_at).replace(tzinfo=UTC),
+            aware_at=datetime.fromisoformat(aware_at).replace(tzinfo=UTC),
+        )
+    except (DomainError, ValueError) as exc:
+        detail = exc.detail if isinstance(exc, DomainError) else "Enter valid dates."
+        return done(container, location, detail, "error")
+    return done(container, location, "Incident opened. The reporting clock is running.")
+
+
+@router.get("/incidents", response_class=HTMLResponse)
+async def incidents(
+    request: Request,
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    status: IncidentStatus | None = None,
+) -> Response:
+    items = await container.compliance.list_incidents(principal, status=status)
+    names = {
+        s.id: s.name
+        for s in (await container.register.list_systems(principal, limit=200, offset=0)).items
+    }
+    return render.page(
+        request,
+        container,
+        "console/incidents.html",
+        {
+            "incidents": items,
+            "names": names,
+            "now": container.clock.now(),
+            "status_filter": status.value if status else None,
+            "statuses": list(IncidentStatus),
+        },
+        principal=principal,
+        active="/console/incidents",
+    )
+
+
+@router.post("/incidents/{incident_id}/report", dependencies=[Csrf])
+async def report_incident(
+    incident_id: uuid.UUID,
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    authority: FieldStr,
+    reference: FieldStr,
+    back: Annotated[str, Form()] = "/console/incidents",
+) -> Response:
+    location = safe_next(back)
+    try:
+        await container.compliance.report_incident(
+            principal, IncidentId(incident_id), authority=authority, reference=reference
+        )
+    except DomainError as exc:
+        return done(container, location, exc.detail, "error")
+    return done(container, location, "Incident marked as reported.")
+
+
+@router.post("/incidents/{incident_id}/close", dependencies=[Csrf])
+async def close_incident(
+    incident_id: uuid.UUID,
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    resolution: FieldStr,
+    back: Annotated[str, Form()] = "/console/incidents",
+) -> Response:
+    location = safe_next(back)
+    try:
+        await container.compliance.close_incident(
+            principal, IncidentId(incident_id), resolution=resolution
+        )
+    except DomainError as exc:
+        return done(container, location, exc.detail, "error")
+    return done(container, location, "Incident closed.")
+
+
+@router.get("/reviews", response_class=HTMLResponse)
+async def reviews(
+    request: Request, principal: ConsolePrincipal, container: ContainerDep
+) -> Response:
+    page = await container.register.list_systems(
+        principal, limit=200, offset=0, state=SystemState.IN_REVIEW
+    )
+    queue: list[dict[str, Any]] = []
+    for system in page.items:
+        assessments = await container.register.list_assessments(principal, system.id)
+        pending = next(
+            (a for a in assessments if a.status == AssessmentStatus.PENDING_REVIEW), None
+        )
+        if pending is not None:
+            queue.append({"system": system, "assessment": pending})
+    queue.sort(key=lambda item: item["assessment"].created_at)
+    impact = await container.compliance.rulepack_impact(principal)
+    return render.page(
+        request,
+        container,
+        "console/reviews.html",
+        {"queue": queue, "impact": impact, "rulepack_version": container.rulepack.version},
+        principal=principal,
+        active="/console/reviews",
+    )
+
+
+@router.get("/ask", response_class=HTMLResponse)
+async def ask_page(
+    request: Request, principal: ConsolePrincipal, container: ContainerDep
+) -> Response:
+    return render.page(
+        request, container, "console/ask.html", {}, principal=principal, active="/console/ask"
+    )
+
+
+@router.post("/ask/stream", dependencies=[Csrf])
+async def ask_stream(
+    principal: ConsolePrincipal, container: ContainerDep, question: FieldStr
+) -> StreamingResponse:
+    await enforce_rate_limit(
+        container, f"llm:{principal.tenant_id}", container.settings.rate_limit_llm_per_minute
+    )
+    events = await container.regulation.ask(principal, question[:2000])
+
+    async def frames() -> AsyncIterator[str]:
+        async for frame in _frames(events):
+            yield frame
+
+    return StreamingResponse(
+        frames(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.get("/audit", response_class=HTMLResponse)
+async def audit(
+    request: Request,
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    before: datetime | None = None,
+    action: Annotated[str | None, Query(max_length=60)] = None,
+) -> Response:
+    records = await container.compliance.audit_log(
+        principal, before=before, limit=50, action_prefix=action or None, target_id=None
+    )
+    return render.page(
+        request,
+        container,
+        "console/audit.html",
+        {
+            "records": records,
+            "action": action or "",
+            "older": records[-1].occurred_at.isoformat() if len(records) == 50 else None,
+        },
+        principal=principal,
+        active="/console/audit",
+    )
+
+
+async def _settings_context(container: Container, principal: Principal) -> dict[str, Any]:
+    users = (
+        await container.identity.list_users(principal, 200, 0)
+        if principal.can(Permission.USERS_MANAGE)
+        else []
+    )
+    keys = (
+        await container.identity.list_api_keys(principal)
+        if principal.can(Permission.API_KEYS_MANAGE)
+        else []
+    )
+    mfa_enabled = await container.auth.mfa_enabled(principal)
+    return {
+        "users": users,
+        "keys": [k for k in keys if k.is_active],
+        "roles": [r for r in Role if r != Role.OWNER],
+        "mfa_enabled": mfa_enabled,
+        "tenant_id": principal.tenant_id,
+        "scopes": [p for p in Permission if principal.can(p)],
+    }
+
+
+@router.get("/settings", response_class=HTMLResponse)
+async def settings_page(
+    request: Request, principal: ConsolePrincipal, container: ContainerDep
+) -> Response:
+    context = await _settings_context(container, principal)
+    return render.page(
+        request,
+        container,
+        "console/settings.html",
+        context,
+        principal=principal,
+        active="/console/settings",
+    )
+
+
+@router.post("/settings/password", dependencies=[Csrf])
+async def change_password(
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    current_password: FieldStr,
+    new_password: FieldStr,
+) -> Response:
+    try:
+        await container.auth.change_password(principal, current_password, new_password)
+    except DomainError as exc:
+        return done(container, "/console/settings", exc.detail, "error")
+    response = done(container, "/console/login", "Password changed. Sign in again.")
+    clear_session_cookies(response)
+    return response
+
+
+@router.post("/settings/mfa/setup", dependencies=[Csrf], response_class=HTMLResponse)
+async def mfa_setup(
+    request: Request, principal: ConsolePrincipal, container: ContainerDep
+) -> Response:
+    setup = await container.auth.start_mfa_setup(principal)
+    context = await _settings_context(container, principal)
+    context.update({"mfa_setup": {"secret": setup.secret, "qr": _qr_svg(setup.otpauth_uri)}})
+    return render.page(
+        request,
+        container,
+        "console/settings.html",
+        context,
+        principal=principal,
+        active="/console/settings",
+    )
+
+
+@router.post("/settings/mfa/enable", dependencies=[Csrf], response_class=HTMLResponse)
+async def mfa_enable(
+    request: Request, principal: ConsolePrincipal, container: ContainerDep, code: FieldStr
+) -> Response:
+    try:
+        codes = await container.auth.enable_mfa(principal, code.replace(" ", ""))
+    except DomainError as exc:
+        return done(container, "/console/settings", exc.detail, "error")
+    context = await _settings_context(container, principal)
+    context["recovery_codes"] = codes
+    return render.page(
+        request,
+        container,
+        "console/settings.html",
+        context,
+        principal=principal,
+        active="/console/settings",
+    )
+
+
+@router.post("/settings/mfa/disable", dependencies=[Csrf])
+async def mfa_disable(
+    principal: ConsolePrincipal, container: ContainerDep, code: FieldStr
+) -> Response:
+    try:
+        await container.auth.disable_mfa(principal, code.replace(" ", ""))
+    except DomainError as exc:
+        return done(container, "/console/settings", exc.detail, "error")
+    return done(container, "/console/settings", "Two-step sign-in turned off.")
+
+
+@router.post("/settings/users", dependencies=[Csrf])
+async def add_user(
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    email: FieldStr,
+    role: FieldStr,
+    password: FieldStr,
+) -> Response:
+    try:
+        await container.identity.create_user(
+            principal, email=email, role=Role(role), password=password
+        )
+    except (DomainError, ValueError) as exc:
+        detail = exc.detail if isinstance(exc, DomainError) else "Pick a valid role."
+        return done(container, "/console/settings", detail, "error")
+    return done(container, "/console/settings", f"{email} can now sign in.")
+
+
+@router.post("/settings/users/{user_id}/deactivate", dependencies=[Csrf])
+async def deactivate_user(
+    user_id: uuid.UUID, principal: ConsolePrincipal, container: ContainerDep
+) -> Response:
+    try:
+        await container.identity.deactivate_user(principal, UserId(user_id))
+    except DomainError as exc:
+        return done(container, "/console/settings", exc.detail, "error")
+    return done(container, "/console/settings", "User deactivated and signed out.")
+
+
+@router.post("/settings/api-keys", dependencies=[Csrf], response_class=HTMLResponse)
+async def create_api_key(
+    request: Request, principal: ConsolePrincipal, container: ContainerDep, name: FieldStr
+) -> Response:
+    form = await request.form()
+    try:
+        scopes = {Permission(str(s)) for s in form.getlist("scopes")}
+        created = await container.identity.create_api_key(principal, name=name, scopes=scopes)
+    except (DomainError, ValueError) as exc:
+        detail = exc.detail if isinstance(exc, DomainError) else "Pick valid scopes."
+        return done(container, "/console/settings", detail, "error")
+    context = await _settings_context(container, principal)
+    context["new_key"] = {"name": created.key.name, "plaintext": created.plaintext}
+    return render.page(
+        request,
+        container,
+        "console/settings.html",
+        context,
+        principal=principal,
+        active="/console/settings",
+    )
+
+
+@router.post("/settings/api-keys/{key_id}/revoke", dependencies=[Csrf])
+async def revoke_api_key(
+    key_id: uuid.UUID, principal: ConsolePrincipal, container: ContainerDep
+) -> Response:
+    try:
+        await container.identity.revoke_api_key(principal, ApiKeyId(key_id))
+    except DomainError as exc:
+        return done(container, "/console/settings", exc.detail, "error")
+    return done(container, "/console/settings", "API key revoked.")

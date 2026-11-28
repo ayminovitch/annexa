@@ -73,6 +73,8 @@ class EvidenceRepository(Protocol):
 
     async def systems_with_checkpoints(self) -> list[tuple[TenantId, SystemId]]: ...
 
+    async def last_recorded(self, system_ids: list[SystemId]) -> dict[SystemId, datetime]: ...
+
 
 class EvidenceUnitOfWork(UnitOfWork, Protocol):
     @property
@@ -345,6 +347,15 @@ class EvidenceLedgerService:
                     removed += await uow.evidence.purge_through(system_id, boundary)
                     await uow.commit()
         return removed
+
+    async def last_recorded(
+        self, actor: Principal, system_ids: list[SystemId]
+    ) -> dict[SystemId, datetime]:
+        require(actor, Permission.EVIDENCE_READ)
+        if not system_ids:
+            return {}
+        async with self._uow_factory(actor) as uow:
+            return await uow.evidence.last_recorded(system_ids)
 
     async def list_entries(
         self, actor: Principal, system_id: SystemId, *, after_sequence: int, limit: int

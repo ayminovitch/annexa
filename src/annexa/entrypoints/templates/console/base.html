@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>{% block title %}Console{% endblock %} · Annexa</title>
+  <link rel="preload" href="{{ url_for('static', path='fonts/familjen-grotesk-latin-500-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', path='dashboard.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', path='console.css') }}">
+  <script src="{{ url_for('static', path='console.js') }}" defer></script>
+</head>
+<body class="{% block body_class %}{% endblock %}">
+<a class="skip" href="#main">Skip to content</a>
+<div class="page">
+  {% block header %}
+  <header class="masthead">
+    <p class="wordmark"><a href="/console">Annexa</a><span>{% block section %}Register of AI systems{% endblock %}</span></p>
+    {% if principal %}
+    <div class="session">
+      <span class="who">{{ principal.role.value.replace("_", " ") }}</span>
+      <form method="post" action="/console/logout">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="link-button" type="submit">Sign out</button>
+      </form>
+    </div>
+    {% endif %}
+  </header>
+  {% if nav %}
+  <nav class="tabs" aria-label="Console">
+    <ul>
+      {% for item in nav %}
+      <li><a href="{{ item.href }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a></li>
+      {% endfor %}
+    </ul>
+  </nav>
+  {% endif %}
+  {% endblock %}
+  {% if flash %}
+  <p class="flash flash-{{ flash.kind }}" role="{{ 'alert' if flash.kind == 'error' else 'status' }}">{{ flash.text }}</p>
+  {% endif %}
+  <main id="main">
+  {% block content %}{% endblock %}
+  </main>
+</div>
+</body>
+</html>

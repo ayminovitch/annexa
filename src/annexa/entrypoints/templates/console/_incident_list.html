@@ -1,0 +1,45 @@
+<ul class="incidents">
+  {% for i in incidents %}
+  {% set overdue = i.is_overdue(now) %}
+  <li class="incident{% if overdue %} overdue{% endif %}">
+    <div class="incident-head">
+      <h3>{{ i.title }}</h3>
+      <span class="badge status-{{ i.status.value }}">{{ i.status.value|capitalize }}</span>
+    </div>
+    <p class="hint">
+      {% if names is defined %}{{ names.get(i.system_id, "Unknown system") }}. {% endif %}
+      {{ i.severity.value.replace("_", " ")|capitalize }}. Aware {{ i.aware_at.strftime("%-d %b %Y %H:%M") }} UTC.
+      {% if i.status.value == "open" %}
+      Report due <strong>{{ i.report_due_at.strftime("%-d %b %Y %H:%M") }} UTC</strong>{% if overdue %}, overdue{% endif %}.
+      {% elif i.status.value == "reported" %}
+      Reported to {{ i.authority }} ({{ i.authority_reference }}) on {{ i.reported_at.strftime("%-d %b %Y") }}.
+      {% else %}
+      Closed {{ i.closed_at.strftime("%-d %b %Y") }}: {{ i.resolution }}
+      {% endif %}
+    </p>
+    {% if can("systems:approve") and i.status.value != "closed" %}
+    <details class="incident-actions">
+      <summary>Update this incident</summary>
+      {% if i.status.value == "open" %}
+      <form method="post" action="/console/incidents/{{ i.id }}/report" class="inline-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="back" value="{{ request.url.path }}">
+        <label for="auth-{{ i.id }}">Authority</label>
+        <input id="auth-{{ i.id }}" name="authority" required maxlength="200">
+        <label for="ref-{{ i.id }}">Reference</label>
+        <input id="ref-{{ i.id }}" name="reference" required maxlength="200">
+        <button type="submit" class="secondary">Mark reported</button>
+      </form>
+      {% endif %}
+      <form method="post" action="/console/incidents/{{ i.id }}/close" class="inline-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="back" value="{{ request.url.path }}">
+        <label for="res-{{ i.id }}">Resolution</label>
+        <input id="res-{{ i.id }}" name="resolution" required maxlength="2000">
+        <button type="submit" class="secondary">Close</button>
+      </form>
+    </details>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>

@@ -1,0 +1,161 @@
+{% extends "console/base.html" %}
+{% block title %}Settings{% endblock %}
+{% block section %}Settings{% endblock %}
+{% block content %}
+<section class="hero compact" aria-labelledby="set-title">
+  <h1 id="set-title">Settings</h1>
+  <p>Organisation ID <code class="copyable">{{ tenant_id }}</code>. People use it to sign in with single sign-on, and CI posts to <code>/webhooks/ci/{{ tenant_id }}</code>.</p>
+</section>
+
+{% if new_key %}
+<section class="sheet reveal" aria-labelledby="key-title">
+  <h2 id="key-title">Copy your new key now</h2>
+  <p>This is the only time "{{ new_key.name }}" is shown in full. Store it in your secret manager.</p>
+  <p><code class="secret copyable">{{ new_key.plaintext }}</code></p>
+</section>
+{% endif %}
+
+{% if recovery_codes %}
+<section class="sheet reveal" aria-labelledby="rc-title">
+  <h2 id="rc-title">Save your recovery codes</h2>
+  <p>Two-step sign-in is on. Each code below signs you in once if you lose your phone. They won't be shown again.</p>
+  <ul class="codes">{% for c in recovery_codes %}<li><code>{{ c }}</code></li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+<section class="sheet" aria-labelledby="acct-title">
+  <h2 id="acct-title">Your account</h2>
+  <div class="split">
+    <form method="post" action="/console/settings/password" class="stack">
+      <h3>Change password</h3>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label for="current_password">Current password</label>
+      <input id="current_password" name="current_password" type="password" autocomplete="current-password" required>
+      <label for="new_password">New password</label>
+      <input id="new_password" name="new_password" type="password" autocomplete="new-password" minlength="12" required>
+      <button type="submit" class="secondary">Change password</button>
+    </form>
+
+    <div class="stack">
+      <h3>Two-step sign-in</h3>
+      {% if mfa_setup %}
+      <p>Scan this code with your authenticator app, then enter the six digits it shows.</p>
+      <img class="qr" src="{{ mfa_setup.qr }}" width="200" height="200" alt="QR code for your authenticator app">
+      <p class="hint">Can't scan it? Enter this key: <code class="copyable">{{ mfa_setup.secret }}</code></p>
+      <form method="post" action="/console/settings/mfa/enable" class="stack">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label for="code">Code from the app</label>
+        <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" required class="code-input">
+        <button type="submit">Turn on</button>
+      </form>
+      {% elif mfa_enabled %}
+      <p>On. You'll be asked for a code each time you sign in with a password.</p>
+      <form method="post" action="/console/settings/mfa/disable" class="stack">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label for="off-code">Code or recovery code</label>
+        <input id="off-code" name="code" required autocomplete="one-time-code" class="code-input">
+        <button type="submit" class="secondary">Turn off</button>
+      </form>
+      {% else %}
+      <p>Off. Add a code from your phone to every password sign-in.</p>
+      <form method="post" action="/console/settings/mfa/setup">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit" class="secondary">Set up two-step sign-in</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+{% if can("users:manage") %}
+<section class="sheet" aria-labelledby="mem-title">
+  <h2 id="mem-title">Members</h2>
+  <table class="plain">
+    <thead><tr><th scope="col">E-mail</th><th scope="col">Role</th><th scope="col">Two-step</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+    <tbody>
+      {% for u in users %}
+      <tr{% if not u.is_active %} class="inactive"{% endif %}>
+        <td>{{ u.email }}</td>
+        <td>{{ u.role.value.replace("_", " ")|capitalize }}</td>
+        <td>{{ "On" if u.mfa_enabled else "Off" }}</td>
+        <td class="row-action">
+          {% if u.is_active and u.id != principal.user_id and u.role.value != "owner" %}
+          <form method="post" action="/console/settings/users/{{ u.id }}/deactivate" data-confirm="Deactivate {{ u.email }}? They are signed out everywhere.">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit" class="link-button danger-text">Deactivate</button>
+          </form>
+          {% elif not u.is_active %}Deactivated{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <details>
+    <summary>Add a member</summary>
+    <form method="post" action="/console/settings/users" class="grid-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="field">
+        <label for="m-email">E-mail</label>
+        <input id="m-email" name="email" type="email" required>
+      </div>
+      <div class="field">
+        <label for="m-role">Role</label>
+        <select id="m-role" name="role">
+          {% for r in roles %}<option value="{{ r.value }}"{% if r.value == "engineer" %} selected{% endif %}>{{ r.value.replace("_", " ")|capitalize }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="m-password">Temporary password</label>
+        <input id="m-password" name="password" type="password" minlength="12" required autocomplete="new-password">
+      </div>
+      <div class="actions"><button type="submit">Add member</button></div>
+    </form>
+  </details>
+</section>
+{% endif %}
+
+{% if can("api_keys:manage") %}
+<section class="sheet" aria-labelledby="keys-title">
+  <h2 id="keys-title">API keys</h2>
+  {% if keys %}
+  <table class="plain">
+    <thead><tr><th scope="col">Name</th><th scope="col">Key</th><th scope="col">Last used</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+    <tbody>
+      {% for k in keys %}
+      <tr>
+        <td>{{ k.name }}</td>
+        <td><code>{{ k.prefix }}…</code></td>
+        <td>{{ k.last_used_at.strftime("%-d %b %Y") if k.last_used_at else "Never" }}</td>
+        <td class="row-action">
+          <form method="post" action="/console/settings/api-keys/{{ k.id }}/revoke" data-confirm="Revoke {{ k.name }}? Anything using it stops working.">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit" class="link-button danger-text">Revoke</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No API keys yet. Your AI systems need one to write evidence.</p>
+  {% endif %}
+  <details>
+    <summary>Create a key</summary>
+    <form method="post" action="/console/settings/api-keys" class="grid-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="field wide">
+        <label for="k-name">Name</label>
+        <input id="k-name" name="name" required maxlength="100" placeholder="cv-ranker production">
+      </div>
+      <fieldset class="field wide scopes">
+        <legend>What it can do</legend>
+        {% for p in scopes %}
+        <label class="check"><input type="checkbox" name="scopes" value="{{ p.value }}"{% if p.value in ("evidence:write",) %} checked{% endif %}> <code>{{ p.value }}</code></label>
+        {% endfor %}
+      </fieldset>
+      <div class="actions"><button type="submit">Create key</button></div>
+    </form>
+  </details>
+</section>
+{% endif %}
+{% endblock %}

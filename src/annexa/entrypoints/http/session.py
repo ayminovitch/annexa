@@ -18,7 +18,7 @@ def set_session_cookies(response: Response, tokens: TokenPair, *, secure: bool) 
         max_age=tokens.expires_in,
         httponly=True,
         secure=secure,
-        samesite="strict",
+        samesite="lax",
         path="/",
     )
     response.set_cookie(
@@ -27,7 +27,7 @@ def set_session_cookies(response: Response, tokens: TokenPair, *, secure: bool) 
         max_age=REFRESH_MAX_AGE,
         httponly=True,
         secure=secure,
-        samesite="strict",
+        samesite="lax",
         path="/console",
     )
     response.set_cookie(
@@ -36,7 +36,7 @@ def set_session_cookies(response: Response, tokens: TokenPair, *, secure: bool) 
         max_age=REFRESH_MAX_AGE,
         httponly=True,
         secure=secure,
-        samesite="strict",
+        samesite="lax",
         path="/",
     )
 
