@@ -1,14 +1,19 @@
 # Annexa
 
-**EU AI Act compliance as code.** Annexa finds the AI systems in your codebase, works out which AI Act obligations apply to each one and from when, routes every classification through human review, and keeps a tamper-evident record of how those systems behave in production.
+[![CI](https://github.com/ayminovitch/annexa/actions/workflows/ci.yml/badge.svg)](https://github.com/ayminovitch/annexa/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/ayminovitch/annexa/actions/workflows/codeql.yml/badge.svg)](https://github.com/ayminovitch/annexa/actions/workflows/codeql.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)
 
-![Annexa dashboard: deadline timeline and register of AI systems](docs/images/dashboard.png)
+**EU AI Act compliance as code.** Annexa finds the AI systems in your codebase, works out which AI Act obligations apply to each one and from when, routes every classification through human review, and keeps a signed, tamper-evident record of how those systems behave in production.
 
-> **Not legal advice.** Annexa is an engineering tool. Its rule pack is illustrative and must be reviewed by qualified counsel before anyone relies on it.
+![The Annexa console: deadline timeline and register of AI systems](docs/images/console-register.png)
+
+> **Not legal advice.** Annexa is an engineering tool. Its rule pack is a good-faith reading of the AI Act and the Digital Omnibus, and must be reviewed by qualified counsel before anyone relies on it.
 
 ## Why
 
-Every company shipping AI features in the EU has to answer, per system: what role it plays (provider, deployer, ...), which risk tier it falls into, and which obligations apply by when. The [Digital Omnibus on AI](https://eur-lex.europa.eu/eli/reg/2026/1744/oj), published in July 2026, moved the stand-alone high-risk deadline to **2 December 2027** and the Annex I deadline to **2 August 2028**, and kept Article 50 transparency duties at 2 August 2026, with a grace period to 2 December 2026 for marking synthetic content from systems already on the market.
+Every company shipping AI features in the EU has to answer, per system: what role it plays (provider, deployer, ...), which risk tier it falls into, and which obligations apply by when. The [Digital Omnibus on AI](https://eur-lex.europa.eu/eli/reg/2026/1744/oj), published in July 2026, moved the stand-alone high-risk deadline to **2 December 2027** and the Annex I deadline to **2 August 2028**, kept Article 50 transparency duties at 2 August 2026, and added new Article 5 prohibitions from 2 December 2026.
 
 Those answers usually live in spreadsheets that drift away from the code. Annexa treats them like any other engineering concern: discovered from source, versioned, reviewed, tested and checked in CI.
 
@@ -17,48 +22,66 @@ Those answers usually live in spreadsheets that drift away from the code. Annexa
 ```mermaid
 flowchart LR
     subgraph CI["Your CI"]
-        SCAN["annexa-scan<br/>AST scanner"]
+        SCAN["annexa-scan<br/>Python · JS/TS · notebooks"]
     end
     subgraph Platform["Annexa"]
         WH["Signed CI webhook"]
         REG["AI system register"]
         ASSESS["Screening + human review"]
         RULES["Rule pack engine"]
-        LEDGER["Evidence ledger"]
-        DOCS["Document drafts"]
-        RAG["Ask-the-Act (RAG)"]
-        OUTBOX["Outbox -> Slack, Teams, e-mail, webhooks"]
+        LEDGER["Evidence ledger<br/>signed checkpoints"]
+        COMP["Incidents · registration · documents"]
+        RAG["Ask the Act (RAG)"]
+        OUTBOX["Outbox → Slack, Teams, e-mail, webhooks"]
     end
     subgraph Runtime["Your AI system"]
         SDK["annexa-sdk"]
     end
     SCAN -->|CycloneDX AI-BOM| WH -->|AI components changed| REG
     REG --> ASSESS --> RULES
-    SDK -->|redacted decisions| LEDGER --> DOCS
+    SDK -->|redacted decisions| LEDGER --> COMP
     REG --> OUTBOX
 ```
 
 **Rules decide, models propose, people approve** ([ADR 0001](docs/adr/0001-deterministic-core-probabilistic-edge.md)). Obligations and dates come from a versioned YAML rule pack evaluated by pure functions. Screening, by keywords or an LLM, only produces a proposal; a compliance officer approves or overrides it, and both are recorded.
 
+![A system page: status, risk tier, assessment history and obligations with dates](docs/images/console-system.png)
+
 ## Features
+
+### Compliance
 
 | Area | What it does |
 | --- | --- |
-| **AI discovery** | `annexa-scan` walks a Python codebase with the `ast` module, without executing it, and recognises over 50 AI SDKs, model libraries, biometric and vector-store packages. It records file and line, reads versions from lockfiles and writes a CycloneDX 1.6 AI-BOM with purls. |
 | **Register** | AI systems with a guarded lifecycle (`draft → in_review → approved → stale → retired`), optimistic locking and repository links. |
-| **Assessments** | Each review request stores the screening proposal. Approval or rejection needs `systems:approve`, records the reviewer, note and any override, and can require a second person. |
-| **Screening** | Keyword patterns for Article 5, Annex I, Annex III, Article 50 and GPAI, plus an LLM classifier with structured output that falls back to keywords. Runs inside a LangGraph graph that pauses before human review. |
-| **Obligations** | Rule pack `2026.2.0`: 17 obligations covering Articles 4, 5, 9–17, 26, 27, 43–49, 50, 53 and 72–73, the Annex I date, and the Omnibus changes, each linked to EUR-Lex. |
-| **Evidence ledger** | Per-system SHA-256 hash chain of redacted runtime decisions. Concurrent writes are serialised per system; `Idempotency-Key` replays return 200 and reuse with a different body returns 409. The table is append-only at database level. Verification streams the chain and returns a domain-separated Merkle root. |
-| **Drift detection** | CI posts a signed AI-BOM. Pull requests get an impact comment; merges update the baseline and send approved linked systems back to review. Deliveries are deduplicated. |
-| **Ask-the-Act** | Ingests the Act from EUR-Lex, embeds it into pgvector (HNSW), retrieves the closest passages and streams an answer that cites articles, over Server-Sent Events. |
-| **Documents** | Annex IV, Article 27 FRIA and Article 50 notice drafts built from recorded facts: classification, obligations, evidence statistics and ledger status. Missing information is listed as gaps, never filled with boilerplate claims. |
-| **Notifications** | Transactional outbox written in the same transaction as the change. Lease-based delivery with jittered backoff and dead-lettering; Slack, Teams, signed webhooks and SMTP e-mail. Webhook delivery resolves DNS, rejects non-public addresses and pins the connection to the checked IP. |
-| **Identity** | Tenants, users, five roles and ten permissions. Argon2id passwords, short-lived JWTs with issuer and audience checks, hashed scoped API keys for CI and the SDK, login rate limiting. |
+| **Screening and review** | Keyword patterns for Article 5, Annex I, Annex III, Article 50 and GPAI, plus an LLM classifier with structured output that falls back to keywords, inside a LangGraph graph that pauses for human review. Approval needs `systems:approve` and can require a second person. |
+| **Article 6(3)** | Reviewers can classify an Annex III system below high-risk with a recorded rationale. Annexa refuses the exemption when the system profiles people, and adds the Article 6(4) and 49(2) documentation and registration duty. |
+| **Obligations** | Rule pack `2026.3.0`: 19 obligations across Articles 4, 5, 6, 8–17, 26, 27, 43, 48–50, 53, 72 and 73, each with its date under the Omnibus and a EUR-Lex link. When the pack changes, the review queue lists systems decided under an older version. |
+| **Serious incidents** | Article 73 incidents with the reporting clock computed from awareness: 15 days, 10 after a death, 2 for critical infrastructure or widespread infringements. Overdue incidents raise an alert. |
+| **Registration and documents** | Annex VIII section A or B registration data with a list of missing fields, and Annex IV, Article 27 FRIA and Article 50 notice drafts built from recorded facts. Gaps are listed, never filled with boilerplate. |
+| **Ask the Act** | Ingests the Act from EUR-Lex into pgvector (HNSW) and streams answers that cite the articles they come from. |
+
+### Evidence and discovery
+
+| Area | What it does |
+| --- | --- |
+| **Evidence ledger** | Per-system SHA-256 hash chain of redacted runtime decisions, append-only at database level. `Idempotency-Key` replays return 200; reuse with a different body returns 409. Verification streams the chain and returns a domain-separated Merkle root ([ADR 0003](docs/adr/0003-evidence-ledger.md)). |
+| **Signed checkpoints** | Every hour the worker signs each chain head and Merkle root with Ed25519. The public key is at `/.well-known/annexa-ledger-key`, so an auditor can check a checkpoint without trusting the database. Retention purges old entries only behind a signed checkpoint, and verification resumes from it. |
+| **AI discovery** | `annexa-scan` reads Python, JavaScript, TypeScript and Jupyter notebooks without running them. It recognises 59 Python and 37 npm AI packages plus model identifiers like `gpt-4.1-mini` or `meta-llama/Llama-3.1-8B-Instruct`, reads versions from lockfiles and writes a CycloneDX 1.6 AI-BOM. |
+| **Drift detection** | A GitHub Action posts the signed AI-BOM. Pull requests get an impact comment; merges update the baseline and send approved linked systems back to review. |
+| **SDK** | `annexa-sdk` redacts e-mail addresses, IBANs, card and phone numbers, emits OpenTelemetry `gen_ai.*` spans and records decisions with safe retries. |
+
+### Platform
+
+| Area | What it does |
+| --- | --- |
+| **Web console** | Server-rendered register, system pages, review queue, incidents, Ask the Act, audit log and settings. Cookie sessions with refresh, CSRF double-submit plus Fetch Metadata checks, no third-party scripts. |
+| **Identity** | Argon2id passwords, 15-minute access tokens re-checked against the user on every request, rotating refresh tokens with reuse detection, password reset by e-mail, TOTP two-step sign-in with recovery codes, and per-organisation OIDC single sign-on with PKCE. Five roles, eleven permissions, scoped API keys. |
 | **Tenant isolation** | Explicit tenant in every unit of work, tenant filters in every repository, and PostgreSQL row-level security with a non-superuser application role ([ADR 0002](docs/adr/0002-tenant-isolation.md)). |
-| **SDK** | `annexa-sdk` redacts e-mail addresses, IBANs, card numbers and phone numbers, emits OpenTelemetry `gen_ai.*` spans and records decisions in the ledger with safe retries. |
-| **MCP server** | Tools for assistants: regulation search, article text, use-case screening, obligations and repository scanning restricted to a configured root. |
-| **Platform** | RFC 9457 problem details for every error, request ids, security headers, request size limits, readiness probe, JSON logs, multi-stage non-root image, Compose stack with a Celery worker and scheduler. |
+| **Audit and GDPR** | Append-only audit log of every change with actor, IP and request id. User erasure, a full organisation export as NDJSON, and organisation deletion with typed confirmation. |
+| **Notifications** | Transactional outbox with leases, jittered backoff and dead-lettering to Slack, Teams, signed webhooks and SMTP. Webhook delivery resolves DNS, rejects non-public addresses and pins the checked IP. |
+| **Observability** | Prometheus RED metrics per route, LLM call metrics and gauges for outbox backlog, stale systems and overdue incidents; alert rules included. Optional OpenTelemetry tracing and Sentry with header scrubbing. JSON logs with request ids. |
+| **Language models** | OpenRouter, Anthropic, Gemini and any OpenAI-compatible endpoint, with separate embedding providers. `annexa-admin doctor` checks every dependency live. |
 
 ## Measured, not assumed
 
@@ -71,39 +94,7 @@ Screening quality is measured on data the classifier wasn't tuned on ([ADR 0004]
 
 The keyword classifier is a fallback. Configure an LLM provider for real screening, and treat every result as a proposal.
 
-## Architecture
-
-Hexagonal, organised by bounded context. Two [import-linter](https://github.com/seddonym/import-linter) contracts run in CI: layers only depend downwards, and domain code never imports a framework.
-
-```mermaid
-flowchart TB
-    API["entrypoints<br/>HTTP routers · DI container · CLI · MCP · Celery"]
-    INFRA["infrastructure<br/>SQLAlchemy · pgvector · Gemini · OpenAI-compatible · GitHub · SMTP"]
-    APP["application<br/>use cases · ports · rules engine · LangGraph workflow"]
-    DOM["domain<br/>entities · value objects · ledger · BOM diff · policies"]
-    API --> INFRA --> APP --> DOM
-```
-
-```
-src/annexa/
-  shared/          kernel, unit of work, LLM ports, safe HTTP, logging
-  identity/        tenants, users, roles, permissions, API keys
-  inventory/       AI system aggregate
-  assessment/      screening, assessments, LangGraph workflow
-  rules/           rule pack schema and engine
-  evidence/        ledger and verification
-  notifications/   outbox, targets, channel senders
-  drift/           AI-BOM diffing, baselines, CI webhook
-  regulation/      EUR-Lex parsing, retrieval, grounded answers
-  documents/       compliance document builders
-  evals/           classification evaluation
-  entrypoints/     API, dashboard, CLI, MCP server, worker
-packages/
-  annexa-scanner/  standalone scanner CLI
-  annexa-sdk/      tracing, redaction and evidence client
-rulepacks/         versioned obligation packs
-migrations/        Alembic migrations, including row-level security
-```
+On a 2-vCPU machine running everything, the API sustained 107 evidence writes per second at 40 concurrent users with no errors, and 16 ms median write latency at 10 users. Method and limits: [docs/performance.md](docs/performance.md).
 
 ## Quickstart
 
@@ -112,31 +103,103 @@ Requirements: Docker, and [uv](https://docs.astral.sh/uv/) with Python 3.13 for 
 ```bash
 cp .env.example .env
 docker compose up -d --build
-docker compose exec api annexa-admin bootstrap --tenant "Acme GmbH" --email you@acme.example
+docker compose exec api annexa-admin seed-demo
 ```
 
-The dashboard is at http://localhost:8000/dashboard and the API reference at http://localhost:8000/docs. To enable LLM screening and Ask-the-Act, set `LLM_PROVIDER=gemini` with `GEMINI_API_KEY`, or `LLM_PROVIDER=openai_compatible` with `OPENAI_BASE_URL` and `OPENAI_API_KEY` (OpenAI, Mistral, Ollama, vLLM and others), then run `docker compose exec api annexa-admin ingest-act`.
+`seed-demo` creates a sample organisation with four systems, evidence, a drift event and an open incident, and prints the sign-in details. Open http://localhost:8000/console. To start from an empty organisation instead, run `annexa-admin bootstrap --tenant "Acme GmbH" --email you@acme.example`.
 
-A first session against the API:
+### Language models through OpenRouter
+
+Put your key in `.env`:
 
 ```bash
-TOKEN=$(curl -s localhost:8000/auth/token -H 'content-type: application/json' \
-  -d '{"email":"you@acme.example","password":"..."}' | jq -r .access_token)
-
-curl -s localhost:8000/systems -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
-  -d '{"name":"Candidate Screener","description":"Ranks job applicants by CV","repository":"acme/hr-app"}'
-
-curl -s -X POST localhost:8000/systems/$SYSTEM_ID/assessments -H "authorization: Bearer $TOKEN"
-curl -s localhost:8000/systems/$SYSTEM_ID/obligations -H "authorization: Bearer $TOKEN"
+LLM_PROVIDER=openrouter
+OPENROUTER_API_KEY=sk-or-...
+OPENROUTER_MODEL=google/gemini-2.5-flash
+OPENROUTER_EMBEDDING_MODEL=openai/text-embedding-3-small
 ```
 
-Production setup, secrets and backups: [docs/operations.md](docs/operations.md). Drift checks from GitHub Actions: [docs/ci-integration.md](docs/ci-integration.md).
+Then check the connection, load the Act and measure the LLM classifier:
+
+```bash
+docker compose up -d
+docker compose exec api annexa-admin doctor
+docker compose exec api annexa-admin ingest-act
+docker compose exec api annexa-admin eval --llm --dataset evals/datasets/holdout_use_cases.yaml
+```
+
+Anthropic (`LLM_PROVIDER=anthropic`), Gemini and OpenAI-compatible servers such as vLLM or Ollama work the same way. See `.env.example`.
+
+## Deploy
+
+- **AWS:** [deploy/terraform/aws](deploy/terraform/aws) runs the API, worker and scheduler on ECS Fargate with RDS PostgreSQL 17, ElastiCache Valkey, an ALB and Secrets Manager. Validated with `terraform validate` and tflint in CI.
+- **Anywhere with containers:** `docker-compose.yaml` is the reference topology. Operations, secrets, backups and key rotation: [docs/operations.md](docs/operations.md).
+- **Releases:** tagged releases publish multi-arch images to `ghcr.io/ayminovitch/annexa`, signed with Sigstore cosign, with build provenance, an SPDX SBOM and Annexa's own AI-BOM attached.
+
+## Drift checks from CI
+
+```yaml
+- uses: actions/checkout@v7
+- uses: ayminovitch/annexa@v0.3.0
+  with:
+    webhook-url: ${{ vars.ANNEXA_URL }}/webhooks/ci/${{ vars.ANNEXA_ORGANISATION_ID }}
+    webhook-secret: ${{ secrets.ANNEXA_WEBHOOK_SECRET }}
+```
+
+Details: [docs/ci-integration.md](docs/ci-integration.md).
+
+## Architecture
+
+Hexagonal, organised by bounded context. Two [import-linter](https://github.com/seddonym/import-linter) contracts run in CI: layers only depend downwards, and domain code never imports a framework.
+
+```mermaid
+flowchart TB
+    API["entrypoints<br/>HTTP API · console · DI container · CLI · MCP · Celery"]
+    INFRA["infrastructure<br/>SQLAlchemy · pgvector · LLM providers · OIDC · GitHub · SMTP · metrics"]
+    APP["application<br/>use cases · ports · rules engine · LangGraph workflow"]
+    DOM["domain<br/>entities · value objects · ledger · incidents · BOM diff · policies"]
+    API --> INFRA --> APP --> DOM
+```
+
+```
+src/annexa/
+  shared/          kernel, unit of work, audit trail, signing, LLM ports, safe HTTP
+  identity/        tenants, users, sessions, MFA, OIDC, roles, API keys
+  inventory/       AI system aggregate
+  assessment/      screening, assessments, LangGraph workflow
+  compliance/      incidents, registration export, rule pack impact, GDPR tooling
+  rules/           rule pack schema and engine
+  evidence/        ledger, checkpoints, retention, verification
+  notifications/   outbox, targets, channel senders
+  drift/           AI-BOM diffing, baselines, CI webhook
+  regulation/      EUR-Lex parsing, retrieval, grounded answers
+  documents/       compliance document builders
+  evals/           classification evaluation
+  entrypoints/     API, console, CLI, MCP server, worker, telemetry
+packages/
+  annexa-scanner/  standalone scanner CLI and GitHub Action
+  annexa-sdk/      tracing, redaction and evidence client
+deploy/            Dockerfile, Terraform for AWS, Prometheus rules
+rulepacks/         versioned obligation packs
+migrations/        Alembic migrations, including row-level security
+```
+
+## Production readiness
+
+What is in place: tenant isolation enforced by the database, signed and verifiable evidence, MFA and SSO, an audit trail, rate limits, request size limits, security headers and CSP, secrets checked at startup, health and readiness probes, metrics and alerts, signed container releases, dependency and image scanning, migrations tested in both directions, and a load test with published numbers.
+
+What you still own before relying on it:
+
+- **Legal review of the rule pack** for your sector and Member State.
+- **Your own LLM evaluation.** Run the held-out eval with the model you choose and add cases from your domain.
+- **An independent security review** or penetration test of your deployment.
+- **Operational drills:** restore a backup, verify the ledgers against stored checkpoints, rotate the ledger key, and fail over the database.
 
 ## Development
 
 ```bash
 docker compose up -d postgres redis
-uv sync --all-packages
+uv sync --all-packages --all-extras
 uv run alembic upgrade head
 
 uv run ruff format --check . && uv run ruff check .
@@ -146,20 +209,18 @@ TEST_DATABASE_URL=... TEST_MIGRATION_DATABASE_URL=... uv run pytest --cov
 uv run annexa-admin eval
 ```
 
-Integration tests run against PostgreSQL as the restricted application role, so row-level security is exercised for real. CI also checks migrations upgrade and downgrade cleanly, enforces coverage, runs the eval gate, audits dependencies and smoke-tests the image.
+Integration tests run against PostgreSQL as the restricted application role, so row-level security is exercised for real. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Roadmap
 
-- Anchor ledger Merkle roots outside the database (KMS signature or RFC 3161 timestamp)
+- Anchor checkpoints outside the operator's control with an RFC 3161 timestamp or a transparency log
+- SCIM provisioning
 - Persist LangGraph checkpoints for multi-step reviews
-- Single sign-on (OIDC) and SCIM provisioning
-- A web interface for the register beyond the demo dashboard
-- Scanner support for JavaScript and TypeScript
-- Article 6(3) exemption workflow and EU database registration export
+- Scanner support for Java and Go
 
 ## License
 
-[Apache License 2.0](LICENSE). The dashboard bundles [Familjen Grotesk](https://github.com/Familjen-Sthlm/Familjen-Grotesk) and [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) under the SIL Open Font License and [htmx](https://htmx.org) under the Zero-Clause BSD License; their license texts are in `src/annexa/entrypoints/static/`.
+[Apache License 2.0](LICENSE). The console bundles [Familjen Grotesk](https://github.com/Familjen-Sthlm/Familjen-Grotesk) and [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) under the SIL Open Font License and [htmx](https://htmx.org) under the Zero-Clause BSD License; their license texts are in `src/annexa/entrypoints/static/`.
 
 ## Author
 

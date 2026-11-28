@@ -1,5 +1,6 @@
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
+from importlib.metadata import PackageNotFoundError, version
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
@@ -25,7 +26,10 @@ from annexa.entrypoints.paths import STATIC_DIR
 from annexa.entrypoints.telemetry import setup_sentry, setup_tracing
 from annexa.shared.infrastructure.logging import setup_logging
 
-VERSION = "0.2.0"
+try:
+    VERSION = version("annexa")
+except PackageNotFoundError:
+    VERSION = "0.0.0"
 
 
 def create_app(container_factory: Callable[[], Container] = Container) -> FastAPI:

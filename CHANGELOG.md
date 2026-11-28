@@ -1,0 +1,47 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
+
+## [0.3.0] - 2026-11-28
+
+### Added
+
+- Web console at `/console`: register with deadline timeline, system pages, review queue, incidents, Ask the Act, audit log and settings.
+- Rotating refresh tokens with reuse detection, logout, password reset by e-mail and password change.
+- TOTP two-step sign-in with recovery codes and QR enrolment.
+- Per-organisation OIDC single sign-on with PKCE, nonce checks and just-in-time provisioning.
+- Append-only audit log of every state change, with actor, IP and request id.
+- GDPR tooling: user erasure, organisation export as NDJSON and organisation deletion.
+- Ed25519-signed ledger checkpoints, a public key endpoint, key rotation and checkpoint-aware retention.
+- Article 6(3) exemption workflow, Article 73 serious incidents with reporting deadlines, Annex VIII registration export and rule pack impact.
+- Rule pack `2026.3.0` with the Article 6(4) documentation duty and Article 73 incident reporting.
+- OpenRouter and Anthropic providers, separate embedding providers, and `annexa-admin doctor`.
+- Prometheus metrics with alert rules, optional OpenTelemetry tracing and Sentry.
+- Scanner support for JavaScript, TypeScript, Jupyter notebooks and model identifiers, and a GitHub Action.
+- `annexa-admin seed-demo` and `annexa-admin db-init`.
+- Terraform for AWS (ECS Fargate, RDS, ElastiCache, ALB, Secrets Manager).
+- Release workflow with multi-arch images, cosign signatures, provenance, SBOM and AI-BOM; Bandit, Trivy, CodeQL and Dependabot.
+- Locust load test and published results.
+
+### Changed
+
+- `POST /auth/token` returns a refresh token, or an MFA challenge when two-step sign-in is on.
+- Access tokens are re-validated against the user on every request, so deactivation and erasure take effect immediately.
+- The audit log needs the new `audit:read` permission, held by owners, admins, compliance officers and auditors.
+- Ledger verification reports `first_sequence`, `checkpoints_verified` and `checkpoint_failures`.
+- Empty environment variables fall back to defaults.
+
+## [0.2.0] - 2026-11-27
+
+### Added
+
+- Production-grade platform: tenant isolation with row-level security, transactional outbox, idempotent evidence ingestion, signed CI webhooks with drift detection, EUR-Lex ingestion and cited answers, persisted assessments with optional four-eyes approval, rule pack dates updated for the Digital Omnibus.
+- Hardened container image, Compose stack and CI with migration round-trips, coverage and dependency audit.
+- Redesigned demo dashboard.
+
+## [0.1.0] - 2026-11-27
+
+### Added
+
+- First version: register of AI systems, keyword screening, rule pack, evidence ledger, scanner and SDK.
+

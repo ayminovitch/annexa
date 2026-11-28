@@ -91,7 +91,7 @@ jobs:
         run: uv run annexa-admin eval
 
       - name: Dependency audit
-        run: uv export --frozen --no-hashes --no-dev --all-packages --no-emit-workspace -o requirements.txt && uvx pip-audit -r requirements.txt --strict
+        run: uv export --frozen --no-hashes --no-dev --all-packages --all-extras --no-emit-workspace -o requirements.txt && uvx pip-audit -r requirements.txt --strict
 
   terraform:
     runs-on: ubuntu-latest
