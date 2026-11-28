@@ -14,7 +14,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
-- Screening treats chatbots, voice agents and other conversational systems as at least Article 50(1) transparency risk, in both the LLM prompt and the keyword patterns.
+- Screening treats chatbots, voice agents and other conversational systems as at least Article 50(1) transparency risk, in both the LLM prompt and the keyword patterns. With `google/gemini-2.5-flash`: 18/18 on the new set, 20/20 on the held-out set and 56/60 on the regression set, with no under-classification on any of them.
 
 ## [0.3.1] - 2026-11-28
 

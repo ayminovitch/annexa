@@ -25,7 +25,14 @@ The LLM's misses: X10 and T05, conversational assistants rated minimal risk inst
 
 ## Article 50(1) follow-up, 28 November 2026
 
-The screening prompt now states that any system conversing with people by text or voice is at least `transparency_risk` unless a higher tier applies, and the keyword patterns cover chat widgets, voice and phone agents, receptionists and concierges. The new set `transparency_cases.yaml` (18 cases: 12 conversational systems, 3 where a conversation feeds a high-risk or prohibited use, 3 non-conversational controls) was written after the change and is the check for it. The keyword classifier scores 15/18 on it. The keyword change also fixes holdout case X10, so the keyword holdout score moves from 8/20 to 9/20 and is no longer a clean measurement for that case.
+The screening prompt now states that any system conversing with people by text or voice is at least `transparency_risk` unless a higher tier applies, and the keyword patterns cover chat widgets, voice and phone agents, receptionists and concierges. The new set `transparency_cases.yaml` (18 cases: 12 conversational systems, 3 where a conversation feeds a high-risk or prohibited use, 3 non-conversational controls) was written after the change and is the check for it. The keyword change also fixes holdout case X10, so the keyword holdout score moves from 8/20 to 9/20 and is no longer a clean measurement for that case. The same caveat applies to the LLM on X10.
+
+| Classifier | Regression set | Holdout | Conversational set |
+| --- | --- | --- | --- |
+| Keyword | 60/60 | 9/20, 11 under-classified | 15/18 |
+| LLM (`google/gemini-2.5-flash` via OpenRouter) | 56/60, 0 under-classified | 20/20 | 18/18 |
+
+The Article 50(1) misses are gone and nothing is under-classified on any set. The regression set drops one case net: H12 and M14 remain, and two new over-calls appear, T07 (in-store emotion measurement for shoppers, prohibited instead of Article 50(3)) and I04 (speech assistant in a children's toy, prohibited instead of a high-risk product). Both lean toward the more protective tier, which the prompt asks for when information is missing. Single runs vary, so a one-case difference is within noise.
 
 ## Consequences
 

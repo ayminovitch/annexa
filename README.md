@@ -88,12 +88,12 @@ flowchart LR
 
 Screening quality is measured on data the classifier wasn't tuned on ([ADR 0004](docs/adr/0004-screening-and-evals.md)).
 
-| Classifier | Regression set (60 cases) | Held-out set (20 cases) |
-| --- | --- | --- |
-| Keyword | 60/60 | 8/20, 12 under-classified |
-| LLM: `google/gemini-2.5-flash` via OpenRouter | 57/60, 1 under-classified | **19/20**, 1 under-classified |
+| Classifier | Regression set (60 cases) | Held-out set (20 cases) | Conversational set (18 cases) |
+| --- | --- | --- | --- |
+| Keyword | 60/60 | 9/20, 11 under-classified | 15/18 |
+| LLM: `google/gemini-2.5-flash` via OpenRouter | 56/60, 0 under-classified | **20/20** | **18/18** |
 
-Both sets showed the same weak spot: assistants that talk to people (an AI phone receptionist, a banking app assistant) rated minimal risk instead of carrying the Article 50(1) duty to say they're an AI. The screening prompt and keyword patterns now treat any conversational system as at least Article 50(1), and `evals/datasets/transparency_cases.yaml` holds 18 new cases to check the fix; the LLM figures above predate it. The other two regression misses over-classified: stadium biometric identification as prohibited rather than high-risk, and card fraud detection as high-risk although Annex III excludes it. That's why every result is a proposal a person approves, and why the keyword classifier is only a fallback. Run `annexa-admin eval --llm` against your own model before relying on it.
+The first run showed one systematic weak spot: assistants that talk to people (an AI phone receptionist, a banking app assistant) rated minimal risk instead of carrying the Article 50(1) duty to say they're an AI. The screening prompt now treats any conversational system as at least Article 50(1), checked against 18 cases written after the change. Every remaining miss errs on the strict side: stadium biometric identification and in-store emotion measurement rated prohibited, a speech assistant in a children's toy rated prohibited rather than a high-risk product, and card fraud detection rated high-risk although Annex III excludes it. The held-out score includes the receptionist case that motivated the fix, so read it with that in mind. Every result is a proposal a person approves, and the keyword classifier is only a fallback. Run `annexa-admin eval --llm` against your own model before relying on it.
 
 On a 2-vCPU machine running everything, the API sustained 107 evidence writes per second at 40 concurrent users with no errors, and 16 ms median write latency at 10 users. Method and limits: [docs/performance.md](docs/performance.md).
 
