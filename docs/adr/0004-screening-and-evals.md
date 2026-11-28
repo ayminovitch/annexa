@@ -19,7 +19,9 @@ The first classifier was substring matching, and its 12-case eval was written to
 | Classifier | Regression set | Holdout |
 | --- | --- | --- |
 | Keyword | 60/60 | 8/20, 12 under-classified |
-| LLM | `annexa-admin eval --llm` | `annexa-admin eval --llm --dataset evals/datasets/holdout_use_cases.yaml` |
+| LLM (`google/gemini-2.5-flash` via OpenRouter) | not yet run | 19/20, 1 under-classified |
+
+The LLM's one miss on the holdout set was X10, an AI receptionist answering phone calls, classified as minimal risk instead of an Article 50(1) transparency duty. The holdout set stays untouched by prompt tuning; fixes for misses like this go into the prompt and get checked against new cases.
 
 ## Consequences
 
