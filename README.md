@@ -58,7 +58,7 @@ flowchart LR
 | **Article 6(3)** | Reviewers can classify an Annex III system below high-risk with a recorded rationale. Annexa refuses the exemption when the system profiles people, and adds the Article 6(4) and 49(2) documentation and registration duty. |
 | **Obligations** | Rule pack `2026.3.0`: 19 obligations across Articles 4, 5, 6, 8–17, 26, 27, 43, 48–50, 53, 72 and 73, each with its date under the Omnibus and a EUR-Lex link. When the pack changes, the review queue lists systems decided under an older version. |
 | **Serious incidents** | Article 73 incidents with the reporting clock computed from awareness: 15 days, 10 after a death, 2 for critical infrastructure or widespread infringements. Overdue incidents raise an alert. |
-| **Registration and documents** | Annex VIII section A or B registration data with a list of missing fields, and Annex IV, Article 27 FRIA and Article 50 notice drafts built from recorded facts. Gaps are listed, never filled with boilerplate. |
+| **Registration and documents** | Annex IV, Article 27 FRIA and Article 50 notice drafts built from recorded facts, downloadable as Word, PDF or Markdown, plus Annex VIII registration data as Word or JSON with a list of missing fields. Gaps are listed at the top of each draft, never filled with boilerplate. |
 | **Ask the Act** | Ingests the Act from EUR-Lex into pgvector (HNSW) and streams answers that cite the articles they come from. |
 
 ### Evidence and discovery

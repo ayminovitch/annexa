@@ -8,7 +8,7 @@ from typing import Annotated, Any
 
 import segno
 from fastapi import APIRouter, Form, Query, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, Response, StreamingResponse
+from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from fastapi.templating import Jinja2Templates
 
 from annexa.assessment.domain.entities import AssessmentStatus
@@ -25,6 +25,14 @@ from annexa.entrypoints.http.console_support import (
     safe_next,
 )
 from annexa.entrypoints.http.deps import ContainerDep, client_ip, enforce_rate_limit
+from annexa.entrypoints.http.downloads import (
+    DocumentFormat,
+    RegistrationFormat,
+    disposition,
+    document_response,
+    registration_docx_response,
+    slug,
+)
 from annexa.entrypoints.http.routes.regulation import _frames
 from annexa.entrypoints.http.session import (
     REFRESH_COOKIE,
@@ -432,25 +440,34 @@ async def retire(
 
 @router.get("/systems/{system_id}/documents/{doc_type}")
 async def document(
-    system_id: uuid.UUID, doc_type: str, principal: ConsolePrincipal, container: ContainerDep
+    system_id: uuid.UUID,
+    doc_type: str,
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    fmt: Annotated[DocumentFormat, Query(alias="format")] = DocumentFormat.DOCX,
 ) -> Response:
     generated = await container.documents.generate(principal, SystemId(system_id), doc_type)
-    return PlainTextResponse(
-        generated.to_markdown(),
-        media_type="text/markdown; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{doc_type}-{system_id}.md"'},
-    )
+    return await document_response(generated, fmt)
 
 
 @router.get("/systems/{system_id}/registration")
 async def registration(
-    system_id: uuid.UUID, principal: ConsolePrincipal, container: ContainerDep
+    system_id: uuid.UUID,
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    fmt: Annotated[RegistrationFormat, Query(alias="format")] = RegistrationFormat.DOCX,
 ) -> Response:
     data = await container.compliance.registration_export(principal, SystemId(system_id))
+    if fmt == RegistrationFormat.DOCX:
+        return await registration_docx_response(data, data["record"]["trade_name"])
     return Response(
         json.dumps(data, indent=2, default=str),
         media_type="application/json",
-        headers={"Content-Disposition": f'attachment; filename="annex-viii-{system_id}.json"'},
+        headers={
+            "Content-Disposition": disposition(
+                f"{slug(data['record']['trade_name'])}-annex-viii.json"
+            )
+        },
     )
 
 

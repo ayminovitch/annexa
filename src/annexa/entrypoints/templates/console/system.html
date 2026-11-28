@@ -114,13 +114,16 @@
     <p class="empty">No obligations apply until the system is classified.</p>
     {% endif %}
     {% if can("documents:read") and system.risk_tier.value != "unclassified" %}
-    <p class="downloads">
-      Draft documents:
-      <a href="/console/systems/{{ system.id }}/documents/annex_iv">Annex IV technical documentation</a>,
-      <a href="/console/systems/{{ system.id }}/documents/fria">Article 27 FRIA</a>,
-      <a href="/console/systems/{{ system.id }}/documents/transparency_notice">Article 50 notice</a>,
-      <a href="/console/systems/{{ system.id }}/registration">Annex VIII registration data</a>.
-    </p>
+    <table class="plain downloads-table">
+      <caption>Draft documents</caption>
+      <tbody>
+        <tr><th scope="row">Annex IV technical documentation</th><td><a href="/console/systems/{{ system.id }}/documents/annex_iv?format=docx">Word</a></td><td><a href="/console/systems/{{ system.id }}/documents/annex_iv?format=pdf">PDF</a></td><td><a href="/console/systems/{{ system.id }}/documents/annex_iv?format=markdown">Markdown</a></td></tr>
+        <tr><th scope="row">Article 27 fundamental rights impact assessment</th><td><a href="/console/systems/{{ system.id }}/documents/fria?format=docx">Word</a></td><td><a href="/console/systems/{{ system.id }}/documents/fria?format=pdf">PDF</a></td><td><a href="/console/systems/{{ system.id }}/documents/fria?format=markdown">Markdown</a></td></tr>
+        <tr><th scope="row">Article 50 transparency notice</th><td><a href="/console/systems/{{ system.id }}/documents/transparency_notice?format=docx">Word</a></td><td><a href="/console/systems/{{ system.id }}/documents/transparency_notice?format=pdf">PDF</a></td><td><a href="/console/systems/{{ system.id }}/documents/transparency_notice?format=markdown">Markdown</a></td></tr>
+        <tr><th scope="row">Annex VIII registration data</th><td><a href="/console/systems/{{ system.id }}/registration?format=docx">Word</a></td><td></td><td><a href="/console/systems/{{ system.id }}/registration?format=json">JSON</a></td></tr>
+      </tbody>
+    </table>
+    <p class="hint">Drafts built from Annexa's records. Gaps are listed at the top of each document; have counsel review before use.</p>
     {% endif %}
   </section>
 

@@ -127,7 +127,9 @@ form.filter + .register-scroll, form.filter + .empty, form.filter + div { margin
   padding: 0.65rem 0; border-bottom: 1px solid var(--rule); }
 .sheet .obligations .when { font-weight: 700; }
 .sheet .obligations .in-force .when { color: var(--tier-high_risk); }
-.downloads { margin: 1.25rem 0 0; font-size: var(--step--1); }
+.downloads-table { margin-top: 1.5rem; }
+.downloads-table th { font-weight: 400; color: var(--ink); border-bottom: 1px solid var(--rule); padding-right: 1.5rem; }
+.downloads-table td { width: 6rem; }
 
 .ledger-verdict { font: 700 var(--step-0)/1.4 var(--display); padding-left: 1.75rem; position: relative; margin: 0; }
 .ledger-verdict::before { position: absolute; left: 0; top: 0; font-size: 1.1em; }

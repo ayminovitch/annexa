@@ -3,12 +3,12 @@ from datetime import date, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Response, status
-from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
 from annexa.assessment.application.services import UNSET
 from annexa.assessment.domain.entities import Assessment, Screening
 from annexa.entrypoints.http.deps import ContainerDep, PrincipalDep, enforce_rate_limit
+from annexa.entrypoints.http.downloads import DocumentFormat, document_response
 from annexa.identity.domain.entities import Permission
 from annexa.identity.domain.policies import require
 from annexa.inventory.domain.entities import AISystem
@@ -332,22 +332,25 @@ async def system_obligations(
 
 @router.get(
     "/systems/{system_id}/documents/{doc_type}",
-    response_class=PlainTextResponse,
+    response_class=Response,
     tags=["Documents"],
-    responses={200: {"content": {"text/markdown": {}}}},
+    description="Draft a compliance document as Markdown, Word or PDF.",
+    responses={
+        200: {
+            "content": {
+                "text/markdown": {},
+                "application/pdf": {},
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {},
+            }
+        }
+    },
 )
 async def generate_document(
     system_id: uuid.UUID,
     doc_type: str,
     principal: PrincipalDep,
     container: ContainerDep,
-) -> PlainTextResponse:
+    fmt: Annotated[DocumentFormat, Query(alias="format")] = DocumentFormat.MARKDOWN,
+) -> Response:
     document = await container.documents.generate(principal, SystemId(system_id), doc_type)
-    return PlainTextResponse(
-        document.to_markdown(),
-        media_type="text/markdown; charset=utf-8",
-        headers={
-            "Content-Disposition": f'inline; filename="{doc_type}-{system_id}.md"',
-            "X-Annexa-Gaps": str(len(document.gaps)),
-        },
-    )
+    return await document_response(document, fmt)

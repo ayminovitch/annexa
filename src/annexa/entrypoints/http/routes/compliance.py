@@ -3,11 +3,12 @@ from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from annexa.compliance.domain.incidents import Incident, IncidentSeverity, IncidentStatus
 from annexa.entrypoints.http.deps import ContainerDep, PrincipalDep, enforce_rate_limit
+from annexa.entrypoints.http.downloads import RegistrationFormat, registration_docx_response
 from annexa.shared.domain.ids import IncidentId, SystemId
 
 router = APIRouter(tags=["Compliance"])
@@ -143,11 +144,21 @@ async def close_incident(
     return IncidentOut.of(incident, container.clock.now())
 
 
-@router.get("/systems/{system_id}/registration")
+@router.get(
+    "/systems/{system_id}/registration",
+    response_model=None,
+    description="Annex VIII registration data as JSON, or as a Word document with format=docx.",
+)
 async def registration_export(
-    system_id: uuid.UUID, principal: PrincipalDep, container: ContainerDep
-) -> dict[str, Any]:
-    return await container.compliance.registration_export(principal, SystemId(system_id))
+    system_id: uuid.UUID,
+    principal: PrincipalDep,
+    container: ContainerDep,
+    fmt: Annotated[RegistrationFormat, Query(alias="format")] = RegistrationFormat.JSON,
+) -> dict[str, Any] | Response:
+    export = await container.compliance.registration_export(principal, SystemId(system_id))
+    if fmt == RegistrationFormat.DOCX:
+        return await registration_docx_response(export, export["record"]["trade_name"])
+    return export
 
 
 @router.get("/compliance/rulepack-impact", response_model=list[ImpactOut])

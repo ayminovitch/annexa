@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Word and PDF downloads for the Annex IV, Article 27 FRIA and Article 50 drafts, with a metadata table, the gaps list, page numbers and a draft notice on every page. Use `?format=docx` or `?format=pdf` on `GET /systems/{id}/documents/{type}`.
+- Annex VIII registration data as a Word document with `?format=docx`.
+- The console's system page offers every draft as Word, PDF or Markdown.
+
 ## [0.3.1] - 2026-11-28
 
 ### Fixed

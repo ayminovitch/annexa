@@ -105,6 +105,27 @@ async def test_assessment_review_flow(
     assert document.headers["content-type"].startswith("text/markdown")
     assert "We deploy a vendor model" in document.text
     assert int(document.headers["x-annexa-gaps"]) > 0
+    word = await client.get(
+        f"/systems/{system['id']}/documents/fria", params={"format": "docx"}, headers=officer
+    )
+    assert word.status_code == 200
+    assert word.headers["content-type"].startswith("application/vnd.openxmlformats")
+    assert word.content.startswith(b"PK")
+    assert "attachment" in word.headers["content-disposition"]
+    assert ".docx" in word.headers["content-disposition"]
+    pdf = await client.get(
+        f"/systems/{system['id']}/documents/annex_iv", params={"format": "pdf"}, headers=officer
+    )
+    assert pdf.headers["content-type"] == "application/pdf"
+    assert pdf.content.startswith(b"%PDF-")
+    bad_format = await client.get(
+        f"/systems/{system['id']}/documents/annex_iv", params={"format": "odt"}, headers=officer
+    )
+    assert bad_format.status_code == 422
+    registration = await client.get(
+        f"/systems/{system['id']}/registration", params={"format": "docx"}, headers=officer
+    )
+    assert registration.content.startswith(b"PK")
     unknown = await client.get(f"/systems/{system['id']}/documents/nope", headers=officer)
     assert unknown.status_code == 422
 

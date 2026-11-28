@@ -122,9 +122,13 @@ async def test_register_workflow_through_the_console(
     assert "Assessment approved." in approved
     assert "Article 73" in approved
 
+    assert f"{detail_url}/documents/annex_iv?format=pdf" in approved
     document = await client.get(f"{detail_url}/documents/annex_iv")
     assert document.status_code == 200
-    assert "attachment" in document.headers["content-disposition"]
+    assert document.content.startswith(b"PK")
+    assert "cv-ranker-annex_iv.docx" in document.headers["content-disposition"]
+    pdf = await client.get(f"{detail_url}/documents/annex_iv", params={"format": "pdf"})
+    assert pdf.content.startswith(b"%PDF-")
 
     overview = (await client.get("/console", headers=HTML)).text
     assert "CV ranker" in overview and "Next deadline" in overview

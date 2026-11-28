@@ -1,6 +1,6 @@
 import json
 from collections.abc import AsyncIterator
-from typing import Any
+from typing import Any, cast
 
 from google import genai
 from google.genai import types
@@ -68,9 +68,10 @@ class GeminiProvider:
         return parsed
 
     async def _embed(self, texts: list[str], task: str) -> list[list[float]]:
+        contents = cast(types.ContentListUnion, list(texts))
         response = await self._client.aio.models.embed_content(
             model=self._embedding_model,
-            contents=list(texts),
+            contents=contents,
             config=types.EmbedContentConfig(task_type=task, output_dimensionality=self._dimensions),
         )
         return [normalise(list(e.values or [])) for e in response.embeddings or []]
