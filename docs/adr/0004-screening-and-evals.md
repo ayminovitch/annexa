@@ -19,9 +19,9 @@ The first classifier was substring matching, and its 12-case eval was written to
 | Classifier | Regression set | Holdout |
 | --- | --- | --- |
 | Keyword | 60/60 | 8/20, 12 under-classified |
-| LLM (`google/gemini-2.5-flash` via OpenRouter) | not yet run | 19/20, 1 under-classified |
+| LLM (`google/gemini-2.5-flash` via OpenRouter) | 57/60, 1 under-classified | 19/20, 1 under-classified |
 
-The LLM's one miss on the holdout set was X10, an AI receptionist answering phone calls, classified as minimal risk instead of an Article 50(1) transparency duty. The holdout set stays untouched by prompt tuning; fixes for misses like this go into the prompt and get checked against new cases.
+The LLM's misses: X10 and T05, conversational assistants rated minimal risk instead of carrying the Article 50(1) disclosure duty; H12, stadium biometric identification rated prohibited instead of high-risk; M14, card fraud detection rated high-risk although Annex III point 5(b) excludes fraud detection. Under-calling Article 50(1) is the one systematic pattern. The holdout set stays untouched by prompt tuning; fixes for misses like this go into the prompt and get checked against new cases.
 
 ## Consequences
 

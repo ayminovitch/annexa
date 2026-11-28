@@ -90,9 +90,9 @@ Screening quality is measured on data the classifier wasn't tuned on ([ADR 0004]
 | Classifier | Regression set (60 cases) | Held-out set (20 cases) |
 | --- | --- | --- |
 | Keyword | 60/60 | 8/20, 12 under-classified |
-| LLM: `google/gemini-2.5-flash` via OpenRouter | not yet run | **19/20**, 1 under-classified |
+| LLM: `google/gemini-2.5-flash` via OpenRouter | 57/60, 1 under-classified | **19/20**, 1 under-classified |
 
-The LLM's only held-out miss was an AI phone receptionist, which it rated minimal risk instead of carrying the Article 50(1) duty to tell callers they're talking to an AI. That's why every result is a proposal a person approves, and why the keyword classifier is only a fallback. Run `annexa-admin eval --llm` against your own model before relying on it.
+Both sets show the same weak spot: assistants that talk to people (an AI phone receptionist, a banking app assistant) rated minimal risk instead of carrying the Article 50(1) duty to say they're an AI. The other two regression misses over-classified: stadium biometric identification as prohibited rather than high-risk, and card fraud detection as high-risk although Annex III excludes it. That's why every result is a proposal a person approves, and why the keyword classifier is only a fallback. Run `annexa-admin eval --llm` against your own model before relying on it.
 
 On a 2-vCPU machine running everything, the API sustained 107 evidence writes per second at 40 concurrent users with no errors, and 16 ms median write latency at 10 users. Method and limits: [docs/performance.md](docs/performance.md).
 
