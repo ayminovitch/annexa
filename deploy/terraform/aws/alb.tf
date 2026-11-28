@@ -6,7 +6,7 @@ resource "aws_lb" "main" {
   security_groups            = [aws_security_group.alb.id]
   drop_invalid_header_fields = true
   idle_timeout               = 120
-  deletion_protection        = var.deletion_protection
+  enable_deletion_protection = var.deletion_protection
 }
 
 resource "aws_lb_target_group" "api" {

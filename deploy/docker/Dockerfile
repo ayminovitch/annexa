@@ -1,4 +1,4 @@
-FROM python:3.13-slim-bookworm AS builder
+FROM python:3.13-slim-trixie AS builder
 
 COPY --from=ghcr.io/astral-sh/uv:0.13 /uv /uvx /bin/
 
@@ -23,7 +23,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --all-packages --extra observability
 
 
-FROM python:3.13-slim-bookworm AS runtime
+FROM python:3.13-slim-trixie AS runtime
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
@@ -33,7 +33,11 @@ ENV PATH="/app/.venv/bin:$PATH" \
     FORWARDED_ALLOW_IPS=127.0.0.1 \
     RULEPACK_PATH=/app/rulepacks/ai_act_2026.yaml
 
-RUN groupadd --gid 10001 annexa \
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall -y pip \
+    && groupadd --gid 10001 annexa \
     && useradd --uid 10001 --gid annexa --no-create-home --shell /usr/sbin/nologin annexa
 
 WORKDIR /app
