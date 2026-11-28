@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2026-11-28
+
+### Fixed
+
+- `ingest-act` falls back to the Publications Office when EUR-Lex serves a bot check, and explains how to load a saved copy.
+- `eval` finds its regression dataset when Annexa runs from the container image.
+- `doctor` reports an empty regulation index as a failure.
+- Terraform uses `enable_deletion_protection` on the load balancer.
+- The runtime image moves to Debian trixie, applies security updates and drops pip.
+
+### Changed
+
+- Published the LLM screening results: 57/60 on the regression set and 19/20 on the held-out set with `google/gemini-2.5-flash`.
+
 ## [0.3.0] - 2026-11-28
 
 ### Added

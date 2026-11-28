@@ -140,7 +140,7 @@ Anthropic (`LLM_PROVIDER=anthropic`), Gemini and OpenAI-compatible servers such 
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: ayminovitch/annexa@v0.3.0
+- uses: ayminovitch/annexa@v0.3.1
   with:
     webhook-url: ${{ vars.ANNEXA_URL }}/webhooks/ci/${{ vars.ANNEXA_ORGANISATION_ID }}
     webhook-secret: ${{ secrets.ANNEXA_WEBHOOK_SECRET }}
