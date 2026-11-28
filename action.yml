@@ -1,0 +1,72 @@
+name: Annexa AI-BOM drift check
+description: Scan the repository for AI SDKs and models, then report the AI-BOM to Annexa so changed systems are flagged for re-review.
+author: Aymen Hammami
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  path:
+    description: Directory to scan.
+    default: "."
+  webhook-url:
+    description: Your Annexa CI webhook URL, for example https://annexa.example.com/webhooks/ci/<organisation-id>.
+    required: true
+  webhook-secret:
+    description: The webhook secret from Annexa. Pass it from a repository secret.
+    required: true
+  python-version:
+    description: Python used to run the scanner.
+    default: "3.13"
+  scanner-version:
+    description: Version of annexa-scanner from PyPI. Leave empty to build it from this action's source.
+    default: ""
+
+outputs:
+  bom-path:
+    description: Path of the CycloneDX AI-BOM written by the scan.
+    value: ${{ steps.scan.outputs.bom-path }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v7
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install annexa-scanner
+      shell: bash
+      env:
+        SCANNER_VERSION: ${{ inputs.scanner-version }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        if [ -n "$SCANNER_VERSION" ]; then
+          python -m pip install --disable-pip-version-check "annexa-scanner==$SCANNER_VERSION"
+        else
+          python -m pip install --disable-pip-version-check "$ACTION_PATH/packages/annexa-scanner"
+        fi
+
+    - name: Write the AI-BOM
+      id: scan
+      shell: bash
+      env:
+        SCAN_PATH: ${{ inputs.path }}
+      run: |
+        annexa-scan scan "$SCAN_PATH" --format cyclonedx --output "$RUNNER_TEMP/ai-bom.cdx.json"
+        echo "bom-path=$RUNNER_TEMP/ai-bom.cdx.json" >> "$GITHUB_OUTPUT"
+
+    - name: Report to Annexa
+      shell: bash
+      env:
+        SCAN_PATH: ${{ inputs.path }}
+        ANNEXA_WEBHOOK_URL: ${{ inputs.webhook-url }}
+        ANNEXA_WEBHOOK_SECRET: ${{ inputs.webhook-secret }}
+        EVENT_NAME: ${{ github.event_name }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      run: |
+        if [ "$EVENT_NAME" = "pull_request" ]; then
+          annexa-scan report "$SCAN_PATH" --event pull_request --pr-number "$PR_NUMBER" --head-sha "$PR_HEAD_SHA"
+        else
+          annexa-scan report "$SCAN_PATH" --event push
+        fi

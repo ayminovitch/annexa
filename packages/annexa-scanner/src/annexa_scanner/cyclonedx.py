@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from importlib.metadata import PackageNotFoundError, version
 from typing import Any
 
-from annexa_scanner.scanner import ScanResult
+from annexa_scanner.scanner import DetectedComponent, ScanResult
 
 
 def _tool_version() -> str:
@@ -12,6 +12,23 @@ def _tool_version() -> str:
         return version("annexa-scanner")
     except PackageNotFoundError:
         return "0.0.0"
+
+
+def _component(c: DetectedComponent) -> dict[str, Any]:
+    entry: dict[str, Any] = {"type": c.component_type, "bom-ref": c.ref, "name": c.name}
+    if c.version:
+        entry["version"] = c.version
+    if c.purl:
+        entry["purl"] = c.purl
+    entry["properties"] = [
+        {"name": "annexa:category", "value": c.category},
+        {"name": "annexa:ecosystem", "value": c.ecosystem},
+        *(
+            {"name": "annexa:location", "value": f"{loc.path}:{loc.line}"}
+            for loc in c.locations[:50]
+        ),
+    ]
+    return entry
 
 
 def to_cyclonedx(result: ScanResult, *, serial: uuid.UUID | None = None) -> dict[str, Any]:
@@ -37,23 +54,7 @@ def to_cyclonedx(result: ScanResult, *, serial: uuid.UUID | None = None) -> dict
                 "bom-ref": "root",
             },
         },
-        "components": [
-            {
-                "type": "library",
-                "bom-ref": c.purl,
-                "name": c.name,
-                **({"version": c.version} if c.version else {}),
-                "purl": c.purl,
-                "properties": [
-                    {"name": "annexa:category", "value": c.category},
-                    *(
-                        {"name": "annexa:location", "value": f"{loc.path}:{loc.line}"}
-                        for loc in c.locations[:50]
-                    ),
-                ],
-            }
-            for c in result.components
-        ],
+        "components": [_component(c) for c in result.components],
     }
 
 

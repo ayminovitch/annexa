@@ -1,0 +1,52 @@
+name: Publish packages
+
+on:
+  push:
+    tags: ["scanner-v*", "sdk-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      package: ${{ steps.pick.outputs.package }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - id: pick
+        run: |
+          case "$GITHUB_REF_NAME" in
+            scanner-v*) echo "package=annexa-scanner" >> "$GITHUB_OUTPUT"; echo "version=${GITHUB_REF_NAME#scanner-v}" >> "$GITHUB_OUTPUT" ;;
+            sdk-v*) echo "package=annexa-sdk" >> "$GITHUB_OUTPUT"; echo "version=${GITHUB_REF_NAME#sdk-v}" >> "$GITHUB_OUTPUT" ;;
+          esac
+      - name: Check the tag matches the package version
+        env:
+          PACKAGE: ${{ steps.pick.outputs.package }}
+          VERSION: ${{ steps.pick.outputs.version }}
+        run: |
+          declared=$(grep -m1 '^version' "packages/$PACKAGE/pyproject.toml" | cut -d'"' -f2)
+          test "$declared" = "$VERSION" || { echo "Tag $VERSION does not match $declared"; exit 1; }
+      - name: Build
+        run: uv build --package "${{ steps.pick.outputs.package }}" --out-dir dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          attestations: true

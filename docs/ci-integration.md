@@ -2,7 +2,7 @@
 
 Annexa learns about AI component changes from your CI. The scanner runs in your pipeline, never on the Annexa server, so your code doesn't leave your infrastructure.
 
-1. Rotate or read the tenant's webhook secret: `POST /integrations/ci/secret` (owner or admin). The response includes the URL path.
+1. Rotate the organisation's webhook secret: `POST /integrations/ci/secret` (owner or admin). The response includes the URL path. The organisation ID is also shown in the console under Settings.
 2. Link each AI system to its repository: `PATCH /systems/{id}` with `"repository": "owner/name"`.
 3. Add this workflow to the repository.
 
@@ -18,17 +18,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
-      - name: Report AI-BOM to Annexa
-        env:
-          ANNEXA_WEBHOOK_URL: ${{ vars.ANNEXA_URL }}/webhooks/ci/${{ vars.ANNEXA_TENANT_ID }}
-          ANNEXA_WEBHOOK_SECRET: ${{ secrets.ANNEXA_WEBHOOK_SECRET }}
-        run: >-
-          uvx --from "git+https://github.com/ayminovitch/annexa#subdirectory=packages/annexa-scanner"
-          annexa-scan report .
-          --event ${{ github.event_name == 'pull_request' && 'pull_request' || 'push' }}
-          ${{ github.event_name == 'pull_request' && format('--pr-number {0}', github.event.number) || '' }}
-          --head-sha ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: ayminovitch/annexa@v0.3.0
+        with:
+          webhook-url: ${{ vars.ANNEXA_URL }}/webhooks/ci/${{ vars.ANNEXA_ORGANISATION_ID }}
+          webhook-secret: ${{ secrets.ANNEXA_WEBHOOK_SECRET }}
+```
+
+The action scans Python, JavaScript, TypeScript and Jupyter notebooks. It records AI SDKs with their locked versions (`requirements*.txt`, `uv.lock`, `poetry.lock`, `package.json`, `package-lock.json`) and the model identifiers your code passes to them, such as `gpt-4.1-mini` or `meta-llama/Llama-3.1-8B-Instruct`. Switching models counts as drift, just like adding an SDK.
+
+Outside GitHub Actions, install the scanner and call it directly:
+
+```bash
+pipx install annexa-scanner
+annexa-scan scan . --format cyclonedx --output ai-bom.cdx.json
+ANNEXA_WEBHOOK_URL=... ANNEXA_WEBHOOK_SECRET=... annexa-scan report . --event push \
+  --repository owner/name --head-sha "$(git rev-parse HEAD)"
 ```
 
 What happens:

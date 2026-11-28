@@ -15,13 +15,17 @@ from rich.table import Table
 from annexa_scanner.cyclonedx import dumps, to_cyclonedx
 from annexa_scanner.scanner import scan_project
 
-app = typer.Typer(help="Find AI components in a Python codebase.", no_args_is_help=True)
+app = typer.Typer(
+    help="Find AI SDKs and models in Python, JavaScript, TypeScript and notebooks.",
+    no_args_is_help=True,
+)
 console = Console(stderr=True)
 
 
 class OutputFormat(StrEnum):
     TABLE = "table"
     JSON = "json"
+    CYCLONEDX = "cyclonedx"
 
 
 def _validate_dir(path: Path) -> Path:
@@ -41,7 +45,7 @@ def scan(
     ] = False,
 ) -> None:
     result = scan_project(_validate_dir(path))
-    if output_format == OutputFormat.JSON:
+    if output_format in (OutputFormat.JSON, OutputFormat.CYCLONEDX):
         rendered = dumps(result)
         if output:
             output.write_text(rendered + "\n", encoding="utf-8")
@@ -50,13 +54,14 @@ def scan(
             typer.echo(rendered)
     else:
         table = Table(title=f"AI components in {result.root.name}")
-        table.add_column("Package", style="cyan", no_wrap=True)
+        table.add_column("Component", style="cyan", no_wrap=True)
+        table.add_column("Ecosystem")
         table.add_column("Version")
         table.add_column("Category", style="green")
         table.add_column("First seen")
         for c in result.components:
             first = f"{c.locations[0].path}:{c.locations[0].line}" if c.locations else "-"
-            table.add_row(c.name, c.version or "unpinned", c.category, first)
+            table.add_row(c.name, c.ecosystem, c.version or "unpinned", c.category, first)
         Console().print(table)
         console.print(f"{result.files_scanned} files scanned, {result.files_skipped} skipped.")
     if fail_on_findings and result.components:
