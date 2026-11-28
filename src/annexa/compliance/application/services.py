@@ -6,6 +6,11 @@ from typing import Any, Protocol
 
 from annexa.assessment.domain.entities import AssessmentStatus
 from annexa.assessment.domain.ports import AssessmentRepository
+from annexa.compliance.application.transparency import (
+    BOOLEAN_FIELDS,
+    TEXT_FIELDS,
+    TransparencyRepository,
+)
 from annexa.compliance.domain.incidents import Incident, IncidentSeverity, IncidentStatus
 from annexa.evidence.application.service import EvidenceRepository
 from annexa.identity.application.ports import TenantRepository, UserRepository
@@ -25,6 +30,8 @@ from annexa.shared.domain.exceptions import (
 )
 from annexa.shared.domain.ids import IncidentId, SystemId, generate_uuid
 from annexa.shared.domain.time import Clock
+
+TRANSPARENCY_FIELDS = (*BOOLEAN_FIELDS, *TEXT_FIELDS)
 
 
 class IncidentRepository(Protocol):
@@ -51,6 +58,9 @@ class ComplianceUnitOfWork(UnitOfWork, Protocol):
 
     @property
     def incidents(self) -> IncidentRepository: ...
+
+    @property
+    def transparency(self) -> TransparencyRepository: ...
 
     @property
     def users(self) -> UserRepository: ...
@@ -309,6 +319,19 @@ class ComplianceService:
                         "article_6_3_exempt": system.article_6_3_exempt,
                     },
                 )
+                profile = await uow.transparency.get(system.id)
+                if profile is not None:
+                    yield line(
+                        "transparency_profile",
+                        {
+                            "system_id": str(system.id),
+                            "version": profile.version,
+                            "updated_at": profile.updated_at,
+                            **{name: getattr(profile, name) for name in TRANSPARENCY_FIELDS},
+                            "content_types": sorted(c.value for c in profile.content_types),
+                            "marking_method": profile.marking_method.value,
+                        },
+                    )
                 for assessment in await uow.assessments.list_for_system(system.id):
                     yield line(
                         "assessment",

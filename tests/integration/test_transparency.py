@@ -1,0 +1,215 @@
+import json
+import re
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+from httpx import AsyncClient
+
+from annexa.identity.domain.entities import Role
+from tests.integration.conftest import Org
+from tests.integration.test_console import HTML, sign_in
+from tests.integration.test_register import create_system
+
+CHATBOT = {
+    "interacts_with_people": True,
+    "disclosed_at_first_interaction": True,
+    "disclosure_text": "Hi, I'm Ava, an AI assistant for Acme.",
+}
+
+
+async def put(
+    client: AsyncClient, headers: dict[str, str], system_id: str, version: int, **answers: Any
+) -> Any:
+    return await client.put(
+        f"/systems/{system_id}/transparency",
+        json={"expected_version": version, "answers": answers},
+        headers=headers,
+    )
+
+
+async def test_answers_round_trip_with_optimistic_locking(
+    client: AsyncClient, make_org: Callable[[str], Awaitable[Org]]
+) -> None:
+    org = await make_org("Acme")
+    system = await create_system(client, org.owner_headers)
+    url = f"/systems/{system['id']}/transparency"
+
+    empty = (await client.get(url, headers=org.owner_headers)).json()
+    assert empty["version"] == 0 and empty["gaps"] == 0
+
+    saved = await put(client, org.owner_headers, system["id"], 0, **CHATBOT)
+    assert saved.status_code == 200, saved.text
+    body = saved.json()
+    assert body["version"] == 1
+    statuses = {f["paragraph"]: f["status"] for f in body["findings"]}
+    assert statuses["Article 50(1)"] == "met"
+    assert statuses["Article 50(5)"] == "gap"
+    assert body["gaps"] == 1
+
+    stale = await put(client, org.owner_headers, system["id"], 0, accessible_format=True)
+    assert stale.status_code == 409
+    assert stale.headers["content-type"].startswith("application/problem+json")
+
+    invalid = await put(
+        client, org.owner_headers, system["id"], 1, interaction_obvious=True, obvious_rationale="x"
+    )
+    assert invalid.status_code == 422
+
+    again = await put(client, org.owner_headers, system["id"], 1, **CHATBOT, accessible_format=True)
+    assert again.json()["gaps"] == 0
+
+    events = (await client.get("/audit-events", headers=org.owner_headers)).json()
+    kinds = [e["action"] for e in (events["items"] if isinstance(events, dict) else events)]
+    assert kinds.count("system.transparency_updated") == 2
+
+
+async def test_profiles_are_isolated_between_tenants(
+    client: AsyncClient, make_org: Callable[[str], Awaitable[Org]]
+) -> None:
+    acme = await make_org("Acme")
+    rival = await make_org("Rival")
+    system = await create_system(client, acme.owner_headers)
+    await put(client, acme.owner_headers, system["id"], 0, **CHATBOT)
+
+    url = f"/systems/{system['id']}/transparency"
+    assert (await client.get(url, headers=rival.owner_headers)).status_code == 404
+    assert (await put(client, rival.owner_headers, system["id"], 1, **CHATBOT)).status_code == 404
+
+
+async def test_auditors_can_read_but_not_answer(
+    client: AsyncClient,
+    make_org: Callable[[str], Awaitable[Org]],
+    make_user: Callable[[Org, Role], Awaitable[dict[str, str]]],
+) -> None:
+    org = await make_org("Acme")
+    system = await create_system(client, org.owner_headers)
+    auditor = await make_user(org, Role.AUDITOR)
+    assert (
+        await client.get(f"/systems/{system['id']}/transparency", headers=auditor)
+    ).status_code == 200
+    assert (await put(client, auditor, system["id"], 0, **CHATBOT)).status_code == 403
+
+
+async def test_notices_and_checks(
+    client: AsyncClient, make_org: Callable[[str], Awaitable[Org]]
+) -> None:
+    org = await make_org("Acme")
+    system = await create_system(client, org.owner_headers, name="Ava")
+    await put(client, org.owner_headers, system["id"], 0, interacts_with_people=True)
+
+    notices = await client.get(
+        f"/systems/{system['id']}/transparency/notices",
+        params={"language": "fr"},
+        headers=org.owner_headers,
+    )
+    assert notices.status_code == 200
+    first = notices.json()[0]
+    assert first["key"] == "chat_first_message"
+    assert "Ava" in first["text"] and "Acme" in first["text"]
+
+    good = await client.post(
+        "/transparency/check-disclosure", json={"text": first["text"]}, headers=org.owner_headers
+    )
+    assert good.json()["passes"] is True
+    bad = await client.post(
+        "/transparency/check-disclosure",
+        json={"text": "Hello, I'm Sam from Acme."},
+        headers=org.owner_headers,
+    )
+    assert bad.json()["passes"] is False
+
+    marked = b"\xff\xd8\xff\xe0jumb c2pa digitalsourcetype/trainedAlgorithmicMedia"
+    inspected = await client.post(
+        "/transparency/inspect-media",
+        files={"file": ("output.jpg", marked, "image/jpeg")},
+        headers=org.owner_headers,
+    )
+    assert inspected.status_code == 200, inspected.text
+    assert inspected.json()["machine_readable_marking"] is True
+    assert inspected.json()["filename"] == "output.jpg"
+
+
+async def test_media_upload_limit(
+    client: AsyncClient, make_org: Callable[[str], Awaitable[Org]]
+) -> None:
+    org = await make_org("Acme")
+    too_big = b"\x00" * (25 * 1024 * 1024 + 1)
+    response = await client.post(
+        "/transparency/inspect-media",
+        files={"file": ("big.bin", too_big, "application/octet-stream")},
+        headers=org.owner_headers,
+    )
+    assert response.status_code == 413
+
+
+async def test_tenant_export_includes_profiles(
+    client: AsyncClient, make_org: Callable[[str], Awaitable[Org]]
+) -> None:
+    org = await make_org("Acme")
+    system = await create_system(client, org.owner_headers)
+    await put(client, org.owner_headers, system["id"], 0, **CHATBOT)
+    export = await client.get("/tenant/export", headers=org.owner_headers)
+    assert export.status_code == 200, export.text
+    lines = [json.loads(line) for line in export.text.splitlines() if line]
+    profiles = [line for line in lines if line.get("type") == "transparency_profile"]
+    assert len(profiles) == 1
+    assert profiles[0]["data"]["disclosure_text"] == CHATBOT["disclosure_text"]
+
+
+async def test_console_transparency_workflow(
+    client: AsyncClient, make_org: Callable[[str], Awaitable[Org]]
+) -> None:
+    org = await make_org("Acme")
+    system = await create_system(client, org.owner_headers, name="Ava")
+    token = await sign_in(client, "owner@acme.test")
+    detail_url = f"/console/systems/{system['id']}"
+
+    detail = (await client.get(detail_url, headers=HTML)).text
+    assert "Transparency under Article 50" in detail and "Not assessed yet" in detail
+
+    page_url = f"{detail_url}/transparency"
+    page = await client.get(page_url, headers=HTML)
+    assert page.status_code == 200
+    assert 'name="version" value="0"' in page.text
+
+    saved = await client.post(
+        page_url,
+        data={
+            "csrf": token,
+            "version": "0",
+            "interacts_with_people": "on",
+            "generates_synthetic_content": "on",
+            "content_types": ["image", "text"],
+            "marking_method": "none",
+        },
+    )
+    assert saved.status_code == 303, saved.text
+    after = (await client.get(page_url, headers=HTML)).text
+    assert "Action needed" in after
+    assert "Ready-to-use wording" in after and "Ava" in after
+    assert 'name="version" value="1"' in after
+
+    stale = await client.post(page_url, data={"csrf": token, "version": "0"})
+    assert stale.status_code == 303
+    assert "changed" in (await client.get(page_url, headers=HTML)).text.lower()
+
+    french = (await client.get(page_url, params={"language": "fr"}, headers=HTML)).text
+    assert 'lang="fr"' in french
+
+    checked = await client.post(
+        f"{page_url}/check", data={"csrf": token, "text": "Hello, I'm Sam from Acme."}
+    )
+    assert checked.status_code == 200
+    assert "Nothing in the text tells the user" in checked.text
+
+    inspected = await client.post(
+        "/console/transparency/inspect-media",
+        data={"csrf": token, "system_id": system["id"]},
+        files={"file": ("plain.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 32, "image/png")},
+    )
+    assert inspected.status_code == 200, inspected.text
+    assert "No C2PA manifest" in inspected.text
+    assert re.search(r"plain\.png · png", inspected.text)
+
+    overview = (await client.get(detail_url, headers=HTML)).text
+    assert "duties need action." in overview

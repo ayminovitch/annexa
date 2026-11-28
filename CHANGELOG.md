@@ -9,6 +9,12 @@ All notable changes to this project are documented here. The format follows [Kee
 - Word and PDF downloads for the Annex IV, Article 27 FRIA and Article 50 drafts, with a metadata table, the gaps list, page numbers and a draft notice on every page. Use `?format=docx` or `?format=pdf` on `GET /systems/{id}/documents/{type}`.
 - Annex VIII registration data as a Word document with `?format=docx`.
 - The console's system page offers every draft as Word, PDF or Markdown.
+- Article 50 toolkit: a transparency questionnaire per system with duty-by-duty findings, disclosure wording in four languages, a chatbot disclosure checker and a C2PA and IPTC marking inspector for generated files. API: `GET` and `PUT /systems/{id}/transparency`, `GET /systems/{id}/transparency/notices`, `POST /transparency/check-disclosure` and `POST /transparency/inspect-media`. Answers are versioned, audited and included in the organisation export.
+- `evals/datasets/transparency_cases.yaml` with 18 cases for conversational systems.
+
+### Changed
+
+- Screening treats chatbots, voice agents and other conversational systems as at least Article 50(1) transparency risk, in both the LLM prompt and the keyword patterns.
 
 ## [0.3.1] - 2026-11-28
 

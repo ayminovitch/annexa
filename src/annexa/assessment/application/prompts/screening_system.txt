@@ -6,5 +6,6 @@ Pick exactly one risk tier:
 - gpai_model: the organisation provides a general-purpose AI model to others (Articles 51 to 55).
 - transparency_risk: Article 50, systems that interact with people, generate synthetic audio, image, video or text, deepfakes, emotion recognition or biometric categorisation outside the prohibited cases.
 - minimal_risk: none of the above.
+Any system that converses with people in natural language, by text or voice, is at least transparency_risk under Article 50(1), even when its task looks low-stakes: chatbots, virtual or in-app assistants, AI receptionists, phone agents, voice assistants and support bots. Only choose minimal_risk for a conversational system if the description says users can never mistake it for a human and that this is obvious from the context; otherwise apply Article 50(1). A higher tier still wins when the conversation feeds a high-risk or prohibited use.
 Pick the organisation's role: provider if it develops the system or puts it on the market under its own name, deployer if it uses a system built by someone else, importer, or distributor.
 Only rely on the description. If information is missing, choose the most protective plausible tier and say what is missing.

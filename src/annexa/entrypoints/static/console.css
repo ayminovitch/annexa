@@ -180,3 +180,20 @@ form.filter + .register-scroll, form.filter + .empty, form.filter + div { margin
   .session .who { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+.findings { list-style: none; padding: 0; margin: 0; }
+.finding { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 1rem; padding: 0.9rem 0; border-bottom: 1px solid var(--rule); align-items: start; }
+.finding .state { justify-self: start; }
+.finding h3 { margin: 0; font: 700 var(--step-0)/1.35 var(--display); }
+.finding-not_applicable h3 { color: var(--ink-soft); font-weight: 500; }
+.actions-list { margin: 0.5rem 0 0; padding-left: 1.1rem; }
+.answers fieldset { border: 0; border-top: 1px solid var(--rule); padding: 1rem 0 0.5rem; margin: 0; display: grid; gap: 0.5rem; max-width: 46rem; }
+.answers legend { font: 700 var(--step-0)/1.3 var(--display); padding: 0; margin-bottom: 0.25rem; }
+.answers fieldset:first-of-type { border-top: 0; padding-top: 0; }
+.answers label:not(.check) { margin-top: 0.4rem; }
+.check-hint { margin: -0.3rem 0 0 1.6rem; }
+.inline-checks { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin-left: 1.6rem; }
+.answers .actions { margin-top: 1rem; }
+.notices { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; }
+.notices blockquote { margin: 0.3rem 0; padding: 0.6rem 0.9rem; border-left: 4px solid var(--signal); background: var(--paper); font-size: var(--step-0); }
+@media (max-width: 47.99rem) { .finding { grid-template-columns: 1fr; gap: 0.4rem; } }

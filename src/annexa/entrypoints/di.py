@@ -7,6 +7,7 @@ from annexa.assessment.application.llm_classifier import LlmClassifier
 from annexa.assessment.application.services import RegisterService
 from annexa.assessment.domain.ports import UseCaseClassifier
 from annexa.compliance.application.services import ComplianceService
+from annexa.compliance.application.transparency import TransparencyService
 from annexa.config.settings import Settings, get_settings
 from annexa.documents.application.service import DocumentService
 from annexa.drift.application.service import DriftService, WebhookSecrets
@@ -195,6 +196,7 @@ class Container:
             self.scoped, self.clock, self.signer, lambda: self.uow(bypass=True)
         )
         self.compliance = ComplianceService(self.scoped, self.clock, self.rulepack)
+        self.transparency = TransparencyService(self.scoped, self.clock)
         self.documents = DocumentService(self.scoped, self.rulepack, self.clock)
         self.notification_targets = NotificationTargetService(self.scoped, self.clock)
         self.regulation = RegulationService(

@@ -18,10 +18,14 @@ The first classifier was substring matching, and its 12-case eval was written to
 
 | Classifier | Regression set | Holdout |
 | --- | --- | --- |
-| Keyword | 60/60 | 8/20, 12 under-classified |
+| Keyword | 60/60 | 8/20, 12 under-classified (9/20 after the Article 50(1) follow-up) |
 | LLM (`google/gemini-2.5-flash` via OpenRouter) | 57/60, 1 under-classified | 19/20, 1 under-classified |
 
 The LLM's misses: X10 and T05, conversational assistants rated minimal risk instead of carrying the Article 50(1) disclosure duty; H12, stadium biometric identification rated prohibited instead of high-risk; M14, card fraud detection rated high-risk although Annex III point 5(b) excludes fraud detection. Under-calling Article 50(1) is the one systematic pattern. The holdout set stays untouched by prompt tuning; fixes for misses like this go into the prompt and get checked against new cases.
+
+## Article 50(1) follow-up, 28 November 2026
+
+The screening prompt now states that any system conversing with people by text or voice is at least `transparency_risk` unless a higher tier applies, and the keyword patterns cover chat widgets, voice and phone agents, receptionists and concierges. The new set `transparency_cases.yaml` (18 cases: 12 conversational systems, 3 where a conversation feeds a high-risk or prohibited use, 3 non-conversational controls) was written after the change and is the check for it. The keyword classifier scores 15/18 on it. The keyword change also fixes holdout case X10, so the keyword holdout score moves from 8/20 to 9/20 and is no longer a clean measurement for that case.
 
 ## Consequences
 

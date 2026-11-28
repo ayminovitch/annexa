@@ -7,12 +7,26 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 import segno
-from fastapi import APIRouter, Form, Query, Request
+from fastapi import APIRouter, File, Form, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from fastapi.templating import Jinja2Templates
 
 from annexa.assessment.domain.entities import AssessmentStatus
+from annexa.compliance.application.transparency import (
+    BOOLEAN_FIELDS,
+    TEXT_FIELDS,
+    TransparencyAnswers,
+    TransparencyView,
+)
 from annexa.compliance.domain.incidents import IncidentSeverity, IncidentStatus
+from annexa.compliance.domain.media import inspect_media
+from annexa.compliance.domain.notices import Notice, NoticeLanguage
+from annexa.compliance.domain.transparency import (
+    MAX_TEXT,
+    ContentType,
+    MarkingMethod,
+    check_disclosure,
+)
 from annexa.entrypoints import dashboard_view
 from annexa.entrypoints.dashboard_view import RegisterEntry
 from annexa.entrypoints.di import Container
@@ -34,6 +48,7 @@ from annexa.entrypoints.http.downloads import (
     slug,
 )
 from annexa.entrypoints.http.routes.regulation import _frames
+from annexa.entrypoints.http.routes.transparency import read_upload
 from annexa.entrypoints.http.session import (
     REFRESH_COOKIE,
     clear_session_cookies,
@@ -356,6 +371,7 @@ async def _system_context(
     incidents = [
         i for i in await container.compliance.list_incidents(principal) if i.system_id == system_id
     ]
+    transparency = await container.transparency.view(principal, system_id)
     return {
         "system": system,
         "obligations": obligations,
@@ -364,6 +380,7 @@ async def _system_context(
         "ledger": ledger,
         "entries": entries,
         "incidents": incidents,
+        "transparency": transparency,
         "now": container.clock.now(),
         "today": today,
         "tiers": [t for t in RiskTier if t != RiskTier.UNCLASSIFIED],
@@ -497,6 +514,122 @@ async def open_incident(
         detail = exc.detail if isinstance(exc, DomainError) else "Enter valid dates."
         return done(container, location, detail, "error")
     return done(container, location, "Incident opened. The reporting clock is running.")
+
+
+def _transparency_context(
+    view: TransparencyView, notices: list[Notice], language: NoticeLanguage
+) -> dict[str, Any]:
+    return {
+        "system": view.system,
+        "profile": view.profile,
+        "findings": view.findings,
+        "gaps": view.gaps,
+        "notices": notices,
+        "language": language.value,
+        "languages": [
+            ("en", "English"),
+            ("fr", "Français"),
+            ("de", "Deutsch"),
+            ("es", "Español"),
+        ],
+        "content_types": list(ContentType),
+        "marking_methods": list(MarkingMethod),
+    }
+
+
+@router.get("/systems/{system_id}/transparency", response_class=HTMLResponse)
+async def transparency_page(
+    system_id: uuid.UUID,
+    request: Request,
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    language: NoticeLanguage = NoticeLanguage.EN,
+) -> Response:
+    view = await container.transparency.view(principal, SystemId(system_id))
+    notices = await container.transparency.notices(principal, SystemId(system_id), language)
+    return render.page(
+        request,
+        container,
+        "console/transparency.html",
+        _transparency_context(view, notices, language),
+        principal=principal,
+        active="/console",
+    )
+
+
+@router.post("/systems/{system_id}/transparency", dependencies=[Csrf])
+async def save_transparency(
+    system_id: uuid.UUID, request: Request, principal: ConsolePrincipal, container: ContainerDep
+) -> Response:
+    form = await request.form()
+    location = f"/console/systems/{system_id}/transparency"
+
+    def flag(name: str) -> bool:
+        return form.get(name) == "on"
+
+    def text(name: str) -> str:
+        value = form.get(name)
+        return value if isinstance(value, str) else ""
+
+    try:
+        values: dict[str, Any] = {name: flag(name) for name in BOOLEAN_FIELDS}
+        values.update({name: text(name) for name in TEXT_FIELDS})
+        answers = TransparencyAnswers(
+            **values,
+            content_types=frozenset(ContentType(str(c)) for c in form.getlist("content_types")),
+            marking_method=MarkingMethod(text("marking_method") or "none"),
+        )
+        await container.transparency.update(
+            principal,
+            SystemId(system_id),
+            answers,
+            expected_version=int(text("version") or "0"),
+        )
+    except (DomainError, ValueError) as exc:
+        detail = exc.detail if isinstance(exc, DomainError) else "Pick valid options."
+        return done(container, location, detail, "error")
+    return done(container, location, "Article 50 answers saved.")
+
+
+@router.post(
+    "/systems/{system_id}/transparency/check", dependencies=[Csrf], response_class=HTMLResponse
+)
+async def check_transparency_text(
+    system_id: uuid.UUID,
+    request: Request,
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    text: FieldStr,
+) -> Response:
+    view = await container.transparency.view(principal, SystemId(system_id))
+    notices = await container.transparency.notices(
+        principal, SystemId(system_id), NoticeLanguage.EN
+    )
+    context = _transparency_context(view, notices, NoticeLanguage.EN)
+    context["disclosure"] = {"text": text, "result": check_disclosure(text[:MAX_TEXT])}
+    return render.page(
+        request, container, "console/transparency.html", context, principal=principal
+    )
+
+
+@router.post("/transparency/inspect-media", dependencies=[Csrf], response_class=HTMLResponse)
+async def inspect_media_console(
+    request: Request,
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    system_id: Annotated[uuid.UUID, Form()],
+    file: Annotated[UploadFile, File()],
+) -> Response:
+    data = await read_upload(file)
+    view = await container.transparency.view(principal, SystemId(system_id))
+    notices = await container.transparency.notices(
+        principal, SystemId(system_id), NoticeLanguage.EN
+    )
+    context = _transparency_context(view, notices, NoticeLanguage.EN)
+    context["media"] = {"filename": file.filename, "result": inspect_media(data)}
+    return render.page(
+        request, container, "console/transparency.html", context, principal=principal
+    )
 
 
 @router.get("/incidents", response_class=HTMLResponse)

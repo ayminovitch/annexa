@@ -59,6 +59,7 @@ flowchart LR
 | **Obligations** | Rule pack `2026.3.0`: 19 obligations across Articles 4, 5, 6, 8–17, 26, 27, 43, 48–50, 53, 72 and 73, each with its date under the Omnibus and a EUR-Lex link. When the pack changes, the review queue lists systems decided under an older version. |
 | **Serious incidents** | Article 73 incidents with the reporting clock computed from awareness: 15 days, 10 after a death, 2 for critical infrastructure or widespread infringements. Overdue incidents raise an alert. |
 | **Registration and documents** | Annex IV, Article 27 FRIA and Article 50 notice drafts built from recorded facts, downloadable as Word, PDF or Markdown, plus Annex VIII registration data as Word or JSON with a list of missing fields. Gaps are listed at the top of each draft, never filled with boilerplate. |
+| **Article 50 transparency** | A per-system questionnaire maps answers to each Article 50 duty (chatbot disclosure, machine-readable marking, emotion recognition, deepfakes, public-interest text, accessibility) and marks it covered, missing, exempt or not applicable. Generates disclosure wording in English, French, German and Spanish, checks a chatbot's opening message for a clear AI disclosure, and inspects generated files for C2PA content credentials and IPTC AI source types. |
 | **Ask the Act** | Ingests the Act from EUR-Lex into pgvector (HNSW) and streams answers that cite the articles they come from. |
 
 ### Evidence and discovery
@@ -92,7 +93,7 @@ Screening quality is measured on data the classifier wasn't tuned on ([ADR 0004]
 | Keyword | 60/60 | 8/20, 12 under-classified |
 | LLM: `google/gemini-2.5-flash` via OpenRouter | 57/60, 1 under-classified | **19/20**, 1 under-classified |
 
-Both sets show the same weak spot: assistants that talk to people (an AI phone receptionist, a banking app assistant) rated minimal risk instead of carrying the Article 50(1) duty to say they're an AI. The other two regression misses over-classified: stadium biometric identification as prohibited rather than high-risk, and card fraud detection as high-risk although Annex III excludes it. That's why every result is a proposal a person approves, and why the keyword classifier is only a fallback. Run `annexa-admin eval --llm` against your own model before relying on it.
+Both sets showed the same weak spot: assistants that talk to people (an AI phone receptionist, a banking app assistant) rated minimal risk instead of carrying the Article 50(1) duty to say they're an AI. The screening prompt and keyword patterns now treat any conversational system as at least Article 50(1), and `evals/datasets/transparency_cases.yaml` holds 18 new cases to check the fix; the LLM figures above predate it. The other two regression misses over-classified: stadium biometric identification as prohibited rather than high-risk, and card fraud detection as high-risk although Annex III excludes it. That's why every result is a proposal a person approves, and why the keyword classifier is only a fallback. Run `annexa-admin eval --llm` against your own model before relying on it.
 
 On a 2-vCPU machine running everything, the API sustained 107 evidence writes per second at 40 concurrent users with no errors, and 16 ms median write latency at 10 users. Method and limits: [docs/performance.md](docs/performance.md).
 

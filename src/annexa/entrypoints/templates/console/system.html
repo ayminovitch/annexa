@@ -127,6 +127,20 @@
     {% endif %}
   </section>
 
+  <section class="sheet" aria-labelledby="art50-title">
+    <div class="section-head">
+      <h2 id="art50-title">Transparency under Article 50</h2>
+      <a href="/console/systems/{{ system.id }}/transparency">{{ "Answer the questions" if transparency.profile.version == 0 else "Review answers and wording" }}</a>
+    </div>
+    {% if transparency.profile.version == 0 %}
+    <p class="empty">Not assessed yet. Article 50 duties apply since 2 August 2026, so check whether this system talks to people or generates content.</p>
+    {% elif transparency.gaps %}
+    <p class="ledger-verdict broken">{{ transparency.gaps }} {{ "duty needs" if transparency.gaps == 1 else "duties need" }} action.</p>
+    {% else %}
+    <p class="ledger-verdict ok">Every Article 50 duty that applies is covered.</p>
+    {% endif %}
+  </section>
+
   {% if ledger %}
   <section class="sheet" aria-labelledby="ledger-title">
     <h2 id="ledger-title">Evidence ledger</h2>

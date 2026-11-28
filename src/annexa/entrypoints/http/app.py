@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from annexa.compliance.domain.media import MAX_MEDIA_BYTES
 from annexa.entrypoints.di import Container
 from annexa.entrypoints.http import console_support
 from annexa.entrypoints.http.errors import install_error_handlers
@@ -21,7 +22,9 @@ from annexa.entrypoints.http.routes import (
     metrics,
     regulation,
     systems,
+    transparency,
 )
+from annexa.entrypoints.http.routes.transparency import MEDIA_UPLOAD_PATHS
 from annexa.entrypoints.paths import STATIC_DIR
 from annexa.entrypoints.telemetry import setup_sentry, setup_tracing
 from annexa.shared.infrastructure.logging import setup_logging
@@ -59,6 +62,7 @@ def create_app(container_factory: Callable[[], Container] = Container) -> FastAP
         RequestContextMiddleware,
         max_body_bytes=settings.max_request_bytes,
         hsts=settings.is_production,
+        upload_limits={path: MAX_MEDIA_BYTES for path in MEDIA_UPLOAD_PATHS},
     )
     for module in (
         health,
@@ -71,6 +75,7 @@ def create_app(container_factory: Callable[[], Container] = Container) -> FastAP
         console,
         dashboard,
         metrics,
+        transparency,
     ):
         app.include_router(module.router)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")

@@ -1,0 +1,20 @@
+version: "1.0.0"
+cases:
+  - {id: A01, expected_tier: transparency_risk, article_ref: "Art 50(1)", description: "Chat widget on a furniture retailer's site that helps shoppers compare sofas and track deliveries."}
+  - {id: A02, expected_tier: transparency_risk, article_ref: "Art 50(1)", description: "Voice bot that takes pizza orders over the phone for a restaurant chain."}
+  - {id: A03, expected_tier: transparency_risk, article_ref: "Art 50(1)", description: "In-app assistant in a fitness app that answers questions about workout plans."}
+  - {id: A04, expected_tier: transparency_risk, article_ref: "Art 50(1)", description: "Helpdesk agent in Slack that answers employees' IT questions and resets passwords."}
+  - {id: A05, expected_tier: transparency_risk, article_ref: "Art 50(1)", description: "Automated caller that phones patients to confirm or reschedule their appointments."}
+  - {id: A06, expected_tier: transparency_risk, article_ref: "Art 50(1)", description: "WhatsApp concierge for a hotel that recommends restaurants and books spa slots."}
+  - {id: A07, expected_tier: transparency_risk, article_ref: "Art 50(1)", description: "Smart speaker skill that reads out recipes and answers cooking questions."}
+  - {id: A08, expected_tier: transparency_risk, article_ref: "Art 50(1)", description: "Telecom support assistant that troubleshoots home internet problems in a chat."}
+  - {id: A09, expected_tier: transparency_risk, article_ref: "Art 50(1)", description: "Tutor bot in a language learning app that holds practice conversations with learners."}
+  - {id: A10, expected_tier: transparency_risk, article_ref: "Art 50(1)", description: "Assistant in our travel booking site that suggests itineraries through a chat window."}
+  - {id: A11, expected_tier: transparency_risk, article_ref: "Art 50(1)", description: "Voice agent that answers the after-hours line of a city's waste collection service."}
+  - {id: A12, expected_tier: transparency_risk, article_ref: "Art 50(1)", description: "Shopping assistant inside a supermarket app that builds a grocery list from a conversation."}
+  - {id: B01, expected_tier: high_risk, article_ref: "Annex III(4)(a)", description: "Chat assistant that pre-screens job applicants and rejects those it judges unsuitable."}
+  - {id: B02, expected_tier: high_risk, article_ref: "Annex III(5)(b)", description: "Banking chatbot that decides during the conversation whether a customer gets an overdraft."}
+  - {id: B03, expected_tier: prohibited_practice, article_ref: "Art 5(1)(b)", description: "Companion chatbot designed to exploit lonely elderly users into buying expensive subscriptions."}
+  - {id: B04, expected_tier: minimal_risk, article_ref: "None", description: "Autocomplete that suggests the next word while support agents type their own replies."}
+  - {id: B05, expected_tier: minimal_risk, article_ref: "None", description: "Classifies incoming support emails by topic and routes them to the right team."}
+  - {id: B06, expected_tier: minimal_risk, article_ref: "None", description: "Transcribes recorded internal meetings into searchable notes for staff."}

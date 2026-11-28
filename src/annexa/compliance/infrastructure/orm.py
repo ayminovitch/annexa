@@ -1,11 +1,19 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import ForeignKey, String, Text, select
+from sqlalchemy import Boolean, ForeignKey, Integer, String, Text, select
+from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.orm import Mapped, mapped_column
 
 from annexa.compliance.application.services import IncidentRepository
+from annexa.compliance.application.transparency import (
+    BOOLEAN_FIELDS,
+    TEXT_FIELDS,
+    TransparencyRepository,
+)
 from annexa.compliance.domain.incidents import Incident, IncidentSeverity, IncidentStatus
+from annexa.compliance.domain.transparency import ContentType, MarkingMethod, TransparencyProfile
+from annexa.shared.domain.exceptions import ConflictError
 from annexa.shared.domain.ids import IncidentId, SystemId, TenantId, UserId
 from annexa.shared.infrastructure.database import Base, TenantScoped, values_enum
 
@@ -115,3 +123,91 @@ class SqlAlchemyIncidentRepository(TenantScoped, IncidentRepository):
             stmt = stmt.where(IncidentModel.system_id == system_id)
         result = await self._session.execute(stmt)
         return [_incident(r) for r in result.scalars()]
+
+
+class TransparencyProfileModel(Base):
+    __tablename__ = "transparency_profiles"
+
+    system_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("ai_systems.id", ondelete="CASCADE"), primary_key=True
+    )
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), index=True
+    )
+    interacts_with_people: Mapped[bool] = mapped_column(Boolean)
+    interaction_obvious: Mapped[bool] = mapped_column(Boolean)
+    obvious_rationale: Mapped[str] = mapped_column(Text)
+    disclosed_at_first_interaction: Mapped[bool] = mapped_column(Boolean)
+    disclosure_text: Mapped[str] = mapped_column(Text)
+    generates_synthetic_content: Mapped[bool] = mapped_column(Boolean)
+    content_types: Mapped[list[str]] = mapped_column(ARRAY(String(10)))
+    assistive_editing_only: Mapped[bool] = mapped_column(Boolean)
+    marking_method: Mapped[str] = mapped_column(String(20))
+    marking_detail: Mapped[str] = mapped_column(Text)
+    emotion_or_biometric: Mapped[bool] = mapped_column(Boolean)
+    exposed_persons_informed: Mapped[bool] = mapped_column(Boolean)
+    deepfakes: Mapped[bool] = mapped_column(Boolean)
+    deepfakes_labelled: Mapped[bool] = mapped_column(Boolean)
+    artistic_work: Mapped[bool] = mapped_column(Boolean)
+    public_interest_text: Mapped[bool] = mapped_column(Boolean)
+    public_interest_labelled: Mapped[bool] = mapped_column(Boolean)
+    editorial_review: Mapped[bool] = mapped_column(Boolean)
+    accessible_format: Mapped[bool] = mapped_column(Boolean)
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    updated_at: Mapped[datetime] = mapped_column()
+    version: Mapped[int] = mapped_column(Integer)
+
+
+PROFILE_FIELDS = (*BOOLEAN_FIELDS, *TEXT_FIELDS)
+
+
+def _profile(row: TransparencyProfileModel) -> TransparencyProfile:
+    return TransparencyProfile(
+        tenant_id=TenantId(row.tenant_id),
+        system_id=SystemId(row.system_id),
+        content_types=frozenset(ContentType(c) for c in row.content_types),
+        marking_method=MarkingMethod(row.marking_method),
+        updated_by=UserId(row.updated_by) if row.updated_by else None,
+        updated_at=row.updated_at,
+        version=row.version,
+        **{name: getattr(row, name) for name in PROFILE_FIELDS},
+    )
+
+
+class SqlAlchemyTransparencyRepository(TenantScoped, TransparencyRepository):
+    async def get(self, system_id: SystemId) -> TransparencyProfile | None:
+        result = await self._session.execute(
+            self._scope(
+                select(TransparencyProfileModel).where(
+                    TransparencyProfileModel.system_id == system_id
+                ),
+                TransparencyProfileModel.tenant_id,
+            )
+        )
+        row = result.scalar_one_or_none()
+        return _profile(row) if row is not None else None
+
+    async def save(self, profile: TransparencyProfile) -> None:
+        values = {
+            "tenant_id": profile.tenant_id,
+            "content_types": sorted(c.value for c in profile.content_types),
+            "marking_method": profile.marking_method.value,
+            "updated_by": profile.updated_by,
+            "updated_at": profile.updated_at,
+            "version": profile.version,
+            **{name: getattr(profile, name) for name in PROFILE_FIELDS},
+        }
+        statement = (
+            insert(TransparencyProfileModel)
+            .values(system_id=profile.system_id, **values)
+            .on_conflict_do_update(
+                index_elements=[TransparencyProfileModel.system_id],
+                set_=values,
+                where=TransparencyProfileModel.version == profile.version - 1,
+            )
+        )
+        result = await self._session.execute(statement.returning(TransparencyProfileModel.version))
+        if result.scalar_one_or_none() is None:
+            raise ConflictError("Someone else changed these answers. Reload and try again.")

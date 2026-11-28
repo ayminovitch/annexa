@@ -1,0 +1,152 @@
+{% extends "console/base.html" %}
+{% block title %}Article 50 · {{ system.name }}{% endblock %}
+{% macro check(name, label, hint=None) -%}
+<label class="check"><input type="checkbox" name="{{ name }}"{% if profile[name] %} checked{% endif %}> {{ label }}</label>
+{% if hint %}<span class="hint check-hint">{{ hint }}</span>{% endif %}
+{%- endmacro %}
+{% block content %}
+<article class="system">
+  <header class="system-head">
+    <p class="crumb"><a href="/console/systems/{{ system.id }}">{{ system.name }}</a></p>
+    <h1>Transparency under Article 50</h1>
+    <p class="description">
+      {% if profile.version == 0 %}Answer the questions below to see which Article 50 duties apply and what is missing.
+      {% elif gaps %}{{ gaps }} {{ "duty needs" if gaps == 1 else "duties need" }} action before {{ system.name }} meets Article 50.
+      {% else %}Every Article 50 duty that applies is covered.{% endif %}
+    </p>
+  </header>
+
+  {% if profile.version > 0 %}
+  <section class="sheet" aria-labelledby="findings-title">
+    <h2 id="findings-title">Duty by duty</h2>
+    <ul class="findings">
+      {% for f in findings %}
+      <li class="finding finding-{{ f.status.value }}">
+        <span class="state" data-state="{{ {'met': 'approved', 'gap': 'stale', 'exempt': 'in_review', 'not_applicable': 'retired'}[f.status.value] }}">{{ {'met': 'Covered', 'gap': 'Action needed', 'exempt': 'Exception claimed', 'not_applicable': 'Does not apply'}[f.status.value] }}</span>
+        <div>
+          <h3>{{ f.paragraph }}: {{ f.duty }}</h3>
+          <p class="hint">Duty of the {{ f.holder }}. {{ f.detail }}</p>
+          {% if f.actions %}<ul class="actions-list">{% for a in f.actions %}<li>{{ a }}</li>{% endfor %}</ul>{% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <section class="sheet" aria-labelledby="answers-title">
+    <h2 id="answers-title">About the system</h2>
+    {% if can("systems:write") %}
+    <form method="post" action="/console/systems/{{ system.id }}/transparency" class="answers">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="version" value="{{ profile.version }}">
+
+      <fieldset>
+        <legend>People interact with it directly</legend>
+        {{ check("interacts_with_people", "It talks or chats with people, by text or voice") }}
+        {{ check("disclosed_at_first_interaction", "People are told it is an AI no later than the first interaction") }}
+        <label for="disclosure_text">What people see or hear</label>
+        <textarea id="disclosure_text" name="disclosure_text" rows="2" maxlength="2000" placeholder="Hi, I'm Ava, an AI assistant for NordHR.">{{ profile.disclosure_text }}</textarea>
+        {{ check("interaction_obvious", "It is obvious to users that they are dealing with an AI", "Article 50(1) exception. Counsel should confirm it.") }}
+        <label for="obvious_rationale">Why it is obvious <span class="optional">needed for the exception</span></label>
+        <textarea id="obvious_rationale" name="obvious_rationale" rows="2" maxlength="2000">{{ profile.obvious_rationale }}</textarea>
+      </fieldset>
+
+      <fieldset>
+        <legend>It generates content</legend>
+        {{ check("generates_synthetic_content", "It generates synthetic text, images, audio or video") }}
+        <div class="inline-checks" role="group" aria-label="Kinds of content">
+          {% for c in content_types %}<label class="check"><input type="checkbox" name="content_types" value="{{ c.value }}"{% if c in profile.content_types %} checked{% endif %}> {{ c.value|capitalize }}</label>{% endfor %}
+        </div>
+        {{ check("assistive_editing_only", "It only assists with standard editing and does not substantially change the input", "Article 50(2) exception.") }}
+        <label for="marking_method">How outputs are marked</label>
+        <select id="marking_method" name="marking_method">
+          {% for m in marking_methods %}<option value="{{ m.value }}"{% if m == profile.marking_method %} selected{% endif %}>{{ {'none': 'Not marked', 'c2pa': 'C2PA content credentials', 'watermark': 'Invisible watermark', 'metadata': 'IPTC or other metadata', 'other': 'Other method'}[m.value] }}</option>{% endfor %}
+        </select>
+        <label for="marking_detail">Marking details <span class="optional">optional</span></label>
+        <textarea id="marking_detail" name="marking_detail" rows="2" maxlength="2000" placeholder="Vendor, library, how detection is tested">{{ profile.marking_detail }}</textarea>
+      </fieldset>
+
+      <fieldset>
+        <legend>You deploy it on people</legend>
+        {{ check("emotion_or_biometric", "It recognises emotions or sorts people by biometric traits") }}
+        {{ check("exposed_persons_informed", "People exposed to it are informed of how it operates") }}
+        {{ check("deepfakes", "It generates or alters images, audio or video of real people, places or events (deepfakes)") }}
+        {{ check("deepfakes_labelled", "That content is labelled as generated or altered") }}
+        {{ check("artistic_work", "The content is part of an evidently artistic, satirical or fictional work") }}
+        {{ check("public_interest_text", "It writes text published to inform the public on matters of public interest") }}
+        {{ check("public_interest_labelled", "That text is labelled as AI-generated") }}
+        {{ check("editorial_review", "A person reviews it and someone holds editorial responsibility", "Article 50(4) exception for text.") }}
+      </fieldset>
+
+      <fieldset>
+        <legend>Accessibility</legend>
+        {{ check("accessible_format", "Notices work with screen readers and are spoken in voice interfaces") }}
+      </fieldset>
+
+      <div class="actions"><button type="submit">Save answers</button></div>
+    </form>
+    {% else %}
+    <p class="empty">Ask an engineer or compliance officer to fill these in.</p>
+    {% endif %}
+  </section>
+
+  {% if notices %}
+  <section class="sheet" aria-labelledby="notices-title">
+    <div class="section-head">
+      <h2 id="notices-title">Ready-to-use wording</h2>
+      <form method="get" action="/console/systems/{{ system.id }}/transparency" class="filter">
+        <label for="language">Language</label>
+        <select id="language" name="language" data-autosubmit>
+          {% for code, name in languages %}<option value="{{ code }}"{% if code == language %} selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select>
+        <noscript><button type="submit" class="secondary">Show</button></noscript>
+      </form>
+    </div>
+    <ul class="notices">
+      {% for n in notices %}
+      <li>
+        <p class="hint">{{ n.where }} · {{ n.paragraph }}</p>
+        <blockquote lang="{{ language }}">{{ n.text }}</blockquote>
+        <button type="button" class="link-button" data-copy="{{ n.text }}">Copy</button>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="hint">Adapt the wording to your product's voice, and have counsel review it before release.</p>
+  </section>
+  {% endif %}
+
+  <section class="sheet" aria-labelledby="tools-title">
+    <h2 id="tools-title">Check your implementation</h2>
+    <div class="split">
+      <form method="post" action="/console/systems/{{ system.id }}/transparency/check" class="stack">
+        <h3>Opening message</h3>
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label for="text">Paste the first thing your assistant says</label>
+        <textarea id="text" name="text" rows="4" maxlength="2000" required>{{ disclosure.text if disclosure else "" }}</textarea>
+        <button type="submit" class="secondary">Check wording</button>
+        {% if disclosure %}
+        <p class="ledger-verdict {{ 'ok' if disclosure.result.passes else 'broken' }}" role="status">
+          {% if disclosure.result.passes %}Clear AI disclosure ({{ disclosure.result.matched|join(", ") }}).{% else %}{{ disclosure.result.problems|join(" ") }}{% endif %}
+        </p>
+        {% endif %}
+      </form>
+      <form method="post" action="/console/transparency/inspect-media" enctype="multipart/form-data" class="stack">
+        <h3>Generated file</h3>
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="system_id" value="{{ system.id }}">
+        <label for="file">Upload an image, audio or video your system generated</label>
+        <input id="file" name="file" type="file" required>
+        <p class="hint">Up to 25 MB. Checked here and not stored.</p>
+        <button type="submit" class="secondary">Inspect file</button>
+        {% if media %}
+        <p class="ledger-verdict {{ 'ok' if media.result.machine_readable_marking else 'broken' }}" role="status">
+          {% if media.result.c2pa_manifest %}C2PA content credentials found. {% endif %}{% if media.result.ai_source_label %}IPTC source type: {{ media.result.ai_source_label }}. {% endif %}{{ media.result.note }}
+        </p>
+        <p class="hint">{{ media.filename }} · {{ media.result.format }} · {{ (media.result.size / 1024)|round(1) }} KB</p>
+        {% endif %}
+      </form>
+    </div>
+  </section>
+</article>
+{% endblock %}
