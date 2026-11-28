@@ -17,10 +17,12 @@ from annexa.entrypoints.http.routes import (
     health,
     identity,
     integrations,
+    metrics,
     regulation,
     systems,
 )
 from annexa.entrypoints.paths import STATIC_DIR
+from annexa.entrypoints.telemetry import setup_sentry, setup_tracing
 from annexa.shared.infrastructure.logging import setup_logging
 
 VERSION = "0.2.0"
@@ -64,7 +66,10 @@ def create_app(container_factory: Callable[[], Container] = Container) -> FastAP
         compliance,
         console,
         dashboard,
+        metrics,
     ):
         app.include_router(module.router)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+    setup_sentry(settings, component="api")
+    setup_tracing(settings, service="annexa-api", app=app)
     return app

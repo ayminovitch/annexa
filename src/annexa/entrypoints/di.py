@@ -42,6 +42,7 @@ from annexa.shared.infrastructure.llm.anthropic import AnthropicProvider
 from annexa.shared.infrastructure.llm.common import DisabledLLMProvider
 from annexa.shared.infrastructure.llm.gemini import GeminiProvider
 from annexa.shared.infrastructure.llm.openai_compatible import OpenAICompatibleProvider
+from annexa.shared.infrastructure.metrics import InstrumentedEmbeddings, InstrumentedLLM
 from annexa.shared.infrastructure.ratelimit import RedisRateLimiter
 from annexa.shared.infrastructure.signing import Ed25519Signer
 
@@ -108,6 +109,10 @@ def build_language_models(settings: Settings) -> LanguageModels:
         embeddings = _gemini(settings) or disabled
     elif embedding_kind in ("openrouter", "openai_compatible"):
         embeddings = _openai_like(settings, embedding_kind) or disabled
+    if llm is not disabled:
+        llm = InstrumentedLLM(llm)
+    if embeddings is not disabled:
+        embeddings = InstrumentedEmbeddings(embeddings, str(embedding_kind))
     return LanguageModels(llm=llm, embeddings=embeddings)
 
 

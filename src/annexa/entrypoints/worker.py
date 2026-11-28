@@ -10,6 +10,7 @@ from sqlalchemy import delete, text
 from annexa.config.settings import get_settings
 from annexa.drift.infrastructure.github import WebhookDeliveryModel
 from annexa.entrypoints.di import Container
+from annexa.entrypoints.telemetry import setup_sentry, setup_tracing
 from annexa.shared.infrastructure.audit import AuditEventModel
 from annexa.shared.infrastructure.logging import setup_logging
 
@@ -63,6 +64,8 @@ _runtime = _Runtime()
 @worker_process_init.connect
 def _init_worker_process(**_kwargs: Any) -> None:
     setup_logging(settings.log_level)
+    setup_sentry(settings, component="worker")
+    setup_tracing(settings, service="annexa-worker")
     _runtime.loop = asyncio.new_event_loop()
     asyncio.set_event_loop(_runtime.loop)
     _runtime.container = Container(settings)

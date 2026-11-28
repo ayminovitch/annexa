@@ -1,0 +1,42 @@
+groups:
+  - name: annexa
+    rules:
+      - alert: AnnexaHighErrorRate
+        expr: |
+          sum(rate(annexa_http_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(annexa_http_requests_total[5m])), 1) > 0.02
+        for: 10m
+        labels: {severity: page}
+        annotations:
+          summary: More than 2% of API requests are failing with 5xx.
+      - alert: AnnexaSlowRequests
+        expr: |
+          histogram_quantile(0.95, sum by (le, route) (rate(annexa_http_request_duration_seconds_bucket{route!~"/ask-the-act|/console/ask/stream"}[10m]))) > 1
+        for: 15m
+        labels: {severity: ticket}
+        annotations:
+          summary: p95 latency above 1s on {{ $labels.route }}.
+      - alert: AnnexaOutboxBacklog
+        expr: annexa_outbox_oldest_pending_seconds > 900
+        for: 10m
+        labels: {severity: page}
+        annotations:
+          summary: Notifications have waited more than 15 minutes. Check the worker and beat.
+      - alert: AnnexaOutboxDeadLetters
+        expr: increase(annexa_outbox_dead_letters[1h]) > 0
+        labels: {severity: ticket}
+        annotations:
+          summary: Notifications exhausted their retries. Inspect outbox_messages.last_error.
+      - alert: AnnexaIncidentReportOverdue
+        expr: annexa_incidents_overdue > 0
+        labels: {severity: page}
+        annotations:
+          summary: A serious incident is past its Article 73 reporting deadline.
+      - alert: AnnexaLlmErrors
+        expr: |
+          sum(rate(annexa_llm_requests_total{outcome="error"}[15m]))
+            / clamp_min(sum(rate(annexa_llm_requests_total[15m])), 0.001) > 0.2
+        for: 15m
+        labels: {severity: ticket}
+        annotations:
+          summary: More than 20% of language model calls fail. Screening falls back to keywords.

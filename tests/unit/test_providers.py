@@ -8,6 +8,7 @@ from annexa.entrypoints.di import build_language_models
 from annexa.shared.infrastructure.llm.anthropic import AnthropicProvider
 from annexa.shared.infrastructure.llm.common import DisabledLLMProvider
 from annexa.shared.infrastructure.llm.openai_compatible import OpenAICompatibleProvider
+from annexa.shared.infrastructure.metrics import InstrumentedEmbeddings
 
 
 async def test_anthropic_json_uses_forced_tool() -> None:
@@ -77,7 +78,8 @@ def test_provider_selection() -> None:
         Settings(llm_provider="openrouter", openrouter_api_key=SecretStr("k"))
     )
     assert openrouter.llm.name == "openrouter"
-    assert isinstance(openrouter.embeddings, OpenAICompatibleProvider)
+    assert isinstance(openrouter.embeddings, InstrumentedEmbeddings)
+    assert isinstance(openrouter.embeddings.inner, OpenAICompatibleProvider)
 
     anthropic = build_language_models(
         Settings(
@@ -88,7 +90,8 @@ def test_provider_selection() -> None:
         )
     )
     assert anthropic.llm.name == "anthropic"
-    assert isinstance(anthropic.embeddings, OpenAICompatibleProvider)
+    assert isinstance(anthropic.embeddings, InstrumentedEmbeddings)
+    assert isinstance(anthropic.embeddings.inner, OpenAICompatibleProvider)
 
     no_key = build_language_models(Settings(llm_provider="gemini"))
     assert isinstance(no_key.llm, DisabledLLMProvider)

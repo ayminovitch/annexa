@@ -14,13 +14,13 @@ COPY packages/annexa-scanner/pyproject.toml packages/annexa-scanner/README.md ./
 COPY packages/annexa-sdk/pyproject.toml packages/annexa-sdk/README.md ./packages/annexa-sdk/
 
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --all-packages --no-install-workspace
+    uv sync --frozen --no-dev --all-packages --extra observability --no-install-workspace
 
 COPY src ./src
 COPY packages ./packages
 
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --all-packages
+    uv sync --frozen --no-dev --all-packages --extra observability
 
 
 FROM python:3.13-slim-bookworm AS runtime
@@ -51,4 +51,4 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
     CMD ["python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health/live', timeout=3).status == 200 else 1)"]
 
-CMD ["sh", "-c", "exec uvicorn annexa.entrypoints.api:app --host 0.0.0.0 --port 8000 --workers ${WEB_CONCURRENCY} --proxy-headers --forwarded-allow-ips ${FORWARDED_ALLOW_IPS} --no-server-header"]
+CMD ["sh", "-c", "export PROMETHEUS_MULTIPROC_DIR=/tmp/annexa-metrics && rm -rf \"$PROMETHEUS_MULTIPROC_DIR\" && mkdir -p \"$PROMETHEUS_MULTIPROC_DIR\" && exec uvicorn annexa.entrypoints.api:app --host 0.0.0.0 --port 8000 --workers ${WEB_CONCURRENCY} --proxy-headers --forwarded-allow-ips ${FORWARDED_ALLOW_IPS} --no-server-header"]

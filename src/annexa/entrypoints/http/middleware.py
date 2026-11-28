@@ -6,6 +6,7 @@ import structlog
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from annexa.shared.application.request_context import RequestMeta, set_request_meta
+from annexa.shared.infrastructure.metrics import observe_http
 
 logger = structlog.get_logger("annexa.access")
 
@@ -93,7 +94,14 @@ class RequestContextMiddleware:
             status_code = 413
         finally:
             path = scope.get("path", "")
-            if not path.startswith(("/health", "/static")):
+            route = scope.get("route")
+            observe_http(
+                str(scope.get("method", "")),
+                getattr(route, "path", "unmatched"),
+                status_code,
+                time.perf_counter() - started,
+            )
+            if not path.startswith(("/health", "/static", "/metrics")):
                 logger.info(
                     "request",
                     method=scope.get("method"),
