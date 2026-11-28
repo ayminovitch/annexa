@@ -6,6 +6,7 @@ from typing import Annotated
 import httpx
 import typer
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
 
 from annexa.assessment.application.keyword_classifier import KeywordClassifier
 from annexa.entrypoints.demo_seed import (
@@ -56,6 +57,53 @@ def bootstrap(
     typer.echo(f"Owner user id:   {result.owner.id}")
     typer.echo(f"CI webhook path: /webhooks/ci/{result.tenant.id}")
     typer.echo(f"CI webhook secret (shown once): {result.webhook_secret}")
+
+
+@app.command("db-init", help="Create the pgvector extension and the restricted application role.")
+def db_init(
+    app_password: Annotated[
+        str, typer.Option(envvar="APP_DB_PASSWORD", help="Password for annexa_app")
+    ],
+    owner_url: Annotated[
+        str, typer.Option(envvar="MIGRATION_DATABASE_URL", help="Owner connection URL")
+    ],
+    role: Annotated[str, typer.Option(help="Application role name")] = "annexa_app",
+) -> None:
+    if not role.replace("_", "").isalnum():
+        typer.echo("Role names may only contain letters, digits and underscores.", err=True)
+        raise typer.Exit(code=2)
+
+    async def work() -> list[str]:
+        engine = create_async_engine(owner_url)
+        done: list[str] = []
+        try:
+            async with engine.begin() as conn:
+                installed = await conn.scalar(
+                    text("SELECT 1 FROM pg_extension WHERE extname = 'vector'")
+                )
+                if not installed:
+                    await conn.execute(text("CREATE EXTENSION vector"))
+                done.append("vector extension")
+                exists = await conn.scalar(
+                    text("SELECT 1 FROM pg_roles WHERE rolname = :role"), {"role": role}
+                )
+                literal = await conn.scalar(text("SELECT quote_literal(:p)"), {"p": app_password})
+                verb = "ALTER" if exists else "CREATE"
+                await conn.execute(
+                    text(f"{verb} ROLE {role} LOGIN PASSWORD {literal} NOSUPERUSER NOBYPASSRLS")
+                )
+                done.append(f"role {role} {'updated' if exists else 'created'}")
+                database = await conn.scalar(text("SELECT current_database()"))
+                quoted = await conn.scalar(text("SELECT quote_ident(:d)"), {"d": database})
+                await conn.execute(text(f"GRANT CONNECT ON DATABASE {quoted} TO {role}"))
+                await conn.execute(text(f"GRANT USAGE ON SCHEMA public TO {role}"))
+                done.append("grants")
+        finally:
+            await engine.dispose()
+        return done
+
+    for step in asyncio.run(work()):
+        typer.echo(f"ok  {step}")
 
 
 @app.command("seed-demo", help="Create a demo organisation with sample systems and evidence.")

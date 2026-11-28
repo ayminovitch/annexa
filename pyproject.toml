@@ -65,7 +65,8 @@ dev = [
     "celery-types>=0.26.0",
     "annexa-sdk",
     "pytest-cov>=6.0.0",
-    "types-PyYAML>=6.0.12.20240911"
+    "types-PyYAML>=6.0.12.20240911",
+    "bandit>=1.8",
 ]
 
 [build-system]
@@ -87,6 +88,7 @@ mypy_path = "src"
 explicit_package_bases = true
 warn_unreachable = true
 files = ["src", "tests", "packages/annexa-scanner/src", "packages/annexa-sdk/src"]
+exclude = ["tests/load/"]
 
 [[tool.mypy.overrides]]
 module = ["tests.*"]
@@ -148,3 +150,7 @@ source_modules = [
     "annexa.compliance.domain",
 ]
 forbidden_modules = ["fastapi", "sqlalchemy", "httpx", "celery", "redis", "google", "langgraph"]
+
+[tool.bandit]
+exclude_dirs = ["tests"]
+skips = ["B101"]

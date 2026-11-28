@@ -33,3 +33,12 @@ htmlcov/
 skills/
 
 .DS_Store
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+deploy/terraform/aws/backend.tf
+crash.log

@@ -1,0 +1,102 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the tag matches the project version
+        run: |
+          declared=$(grep -m1 '^version' pyproject.toml | cut -d'"' -f2)
+          test "v$declared" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME does not match $declared"; exit 1; }
+
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+          labels: |
+            org.opencontainers.image.title=Annexa
+            org.opencontainers.image.description=EU AI Act compliance as code
+            org.opencontainers.image.licenses=Apache-2.0
+
+      - id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+
+      - name: Sign the image with Sigstore keyless signing
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "$IMAGE@$DIGEST"
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+      - name: Software bill of materials
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
+        with:
+          image: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          format: spdx-json
+          output-file: annexa-${{ github.ref_name }}.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Scanner AI-BOM of this release
+        run: |
+          pip install --disable-pip-version-check ./packages/annexa-scanner
+          annexa-scan scan . --format cyclonedx --output annexa-${GITHUB_REF_NAME}.ai-bom.cdx.json
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          notes=$(awk -v ver="${GITHUB_REF_NAME#v}" '$0 ~ "^## \\[" ver "\\]" {p=1; next} /^## \[/ {p=0} p' CHANGELOG.md)
+          printf '%s\n\nImage: `%s@%s`\n\nVerify: `cosign verify %s@%s --certificate-identity-regexp "https://github.com/%s/.github/workflows/release.yml@.*" --certificate-oidc-issuer https://token.actions.githubusercontent.com`\n' \
+            "$notes" "$IMAGE" "$DIGEST" "$IMAGE" "$DIGEST" "$GITHUB_REPOSITORY" > notes.md
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md \
+            "annexa-${GITHUB_REF_NAME}.spdx.json" "annexa-${GITHUB_REF_NAME}.ai-bom.cdx.json"
