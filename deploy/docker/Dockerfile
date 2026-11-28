@@ -31,7 +31,8 @@ ENV PATH="/app/.venv/bin:$PATH" \
     ENVIRONMENT=production \
     WEB_CONCURRENCY=2 \
     FORWARDED_ALLOW_IPS=127.0.0.1 \
-    RULEPACK_PATH=/app/rulepacks/ai_act_2026.yaml
+    RULEPACK_PATH=/app/rulepacks/ai_act_2026.yaml \
+    ANNEXA_EVALS_DIR=/app/evals
 
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \

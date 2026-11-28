@@ -1,3 +1,4 @@
+import os
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -8,9 +9,26 @@ from pydantic import BaseModel
 from annexa.assessment.domain.ports import UseCaseClassifier
 from annexa.inventory.domain.value_objects import RiskTier
 
-DEFAULT_DATASET = (
-    Path(__file__).resolve().parents[3] / "evals" / "datasets" / "golden_use_cases.yaml"
-)
+GOLDEN_DATASET = Path("evals") / "datasets" / "golden_use_cases.yaml"
+
+
+def default_dataset() -> Path:
+    candidates = [
+        Path(os.environ["ANNEXA_EVALS_DIR"]) / "datasets" / GOLDEN_DATASET.name
+        if os.environ.get("ANNEXA_EVALS_DIR")
+        else None,
+        Path.cwd() / GOLDEN_DATASET,
+        Path(__file__).resolve().parents[3] / GOLDEN_DATASET,
+    ]
+    for candidate in candidates:
+        if candidate is not None and candidate.is_file():
+            return candidate
+    raise FileNotFoundError(
+        "Could not find evals/datasets/golden_use_cases.yaml. "
+        "Run from the project root, set ANNEXA_EVALS_DIR or pass --dataset."
+    )
+
+
 KEYWORD_BASELINE_MIN_ACCURACY = 0.80
 
 
@@ -69,10 +87,10 @@ def load_dataset(path: Path) -> GoldenDataset:
 
 async def run_classification_eval(
     classifier: UseCaseClassifier,
-    dataset_path: Path = DEFAULT_DATASET,
+    dataset_path: Path | None = None,
     min_accuracy: float = KEYWORD_BASELINE_MIN_ACCURACY,
 ) -> EvalReport:
-    dataset = load_dataset(dataset_path)
+    dataset = load_dataset(dataset_path or default_dataset())
     matrix: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     tp: dict[str, int] = defaultdict(int)
     fp: dict[str, int] = defaultdict(int)

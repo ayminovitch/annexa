@@ -17,9 +17,9 @@ from annexa.entrypoints.demo_seed import (
 )
 from annexa.entrypoints.di import Container
 from annexa.evals.runner import (
-    DEFAULT_DATASET,
     KEYWORD_BASELINE_MIN_ACCURACY,
     EvalReport,
+    default_dataset,
     format_report,
     run_classification_eval,
 )
@@ -161,16 +161,27 @@ def ingest_act(
 
 @app.command("eval", help="Run the classification eval. Exits 1 below the threshold.")
 def run_eval(
-    dataset: Annotated[Path, typer.Option(help="Golden dataset YAML")] = DEFAULT_DATASET,
+    dataset: Annotated[
+        Path | None, typer.Option(help="Dataset YAML. Defaults to the 60-case regression set.")
+    ] = None,
     use_llm: Annotated[bool, typer.Option("--llm", help="Use the configured LLM")] = False,
     min_accuracy: Annotated[float, typer.Option(min=0, max=1)] = KEYWORD_BASELINE_MIN_ACCURACY,
 ) -> None:
+    try:
+        path = dataset or default_dataset()
+    except FileNotFoundError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=2) from exc
+    if not path.is_file():
+        typer.echo(f"{path} is not a file.", err=True)
+        raise typer.Exit(code=2)
+
     async def work() -> EvalReport:
         if not use_llm:
-            return await run_classification_eval(KeywordClassifier(), dataset, min_accuracy)
+            return await run_classification_eval(KeywordClassifier(), path, min_accuracy)
         container = Container()
         try:
-            return await run_classification_eval(container.classifier, dataset, min_accuracy)
+            return await run_classification_eval(container.classifier, path, min_accuracy)
         finally:
             await container.aclose()
 
