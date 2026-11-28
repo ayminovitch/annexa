@@ -3,7 +3,6 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Annotated
 
-import httpx
 import typer
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -24,11 +23,20 @@ from annexa.evals.runner import (
     format_report,
     run_classification_eval,
 )
-from annexa.regulation.domain.parsing import parse_eurlex_html, parse_plain_text
+from annexa.regulation.infrastructure.eurlex import (
+    DEFAULT_SOURCES,
+    ActDownloadError,
+    download_act,
+    parse_act,
+)
 
 app = typer.Typer(help="Annexa administration commands.", no_args_is_help=True)
 
-DEFAULT_ACT_URL = "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32024R1689"
+MANUAL_DOWNLOAD_HINT = (
+    "Open https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32024R1689 in a browser, "
+    "save the page as HTML, then run: annexa-admin ingest-act --source /path/to/act.html "
+    "(with Docker: docker compose cp act.html api:/tmp/act.html, then --source /tmp/act.html)."
+)
 
 
 def _run[T](work: Callable[[Container], Awaitable[T]]) -> T:
@@ -122,17 +130,31 @@ def seed_demo_command(
 @app.command("ingest-act", help="Load the AI Act text, embed it and store it.")
 def ingest_act(
     source: Annotated[
-        str, typer.Option(help="Path or https URL of the EUR-Lex HTML or plain text")
-    ] = DEFAULT_ACT_URL,
+        str | None,
+        typer.Option(help="Path or https URL of the Act as EUR-Lex HTML or plain text"),
+    ] = None,
 ) -> None:
-    if source.startswith("https://"):
-        response = httpx.get(source, timeout=60, follow_redirects=True)
-        response.raise_for_status()
-        text = response.text
+    if source is None or source.startswith("https://"):
+        try:
+            fetched = download_act((source,) if source else DEFAULT_SOURCES)
+        except ActDownloadError as exc:
+            typer.echo("Could not download the AI Act:", err=True)
+            for attempt in exc.attempts:
+                typer.echo(f"  {attempt}", err=True)
+            typer.echo(MANUAL_DOWNLOAD_HINT, err=True)
+            raise typer.Exit(code=1) from exc
+        sections, origin = fetched.sections, fetched.source
     else:
-        text = Path(source).read_text(encoding="utf-8")
-    sections = parse_eurlex_html(text) if "<html" in text[:2000].lower() else parse_plain_text(text)
-    typer.echo(f"Parsed {len(sections)} articles and annexes.")
+        path = Path(source)
+        if not path.is_file():
+            typer.echo(f"{source} is not a file.", err=True)
+            raise typer.Exit(code=2)
+        sections, origin = parse_act(path.read_text(encoding="utf-8")), source
+        if not sections:
+            typer.echo(f"No articles found in {source}.", err=True)
+            typer.echo(MANUAL_DOWNLOAD_HINT, err=True)
+            raise typer.Exit(code=1)
+    typer.echo(f"Parsed {len(sections)} articles and annexes from {origin}.")
     report = _run(lambda c: c.regulation.ingest(sections))
     typer.echo(f"Stored {report.chunks} chunks for regulation {report.version}.")
 
@@ -192,6 +214,8 @@ def doctor() -> None:
         async def regulation() -> str:
             async with container.uow(bypass=True) as uow:
                 count = await uow.chunks.count(container.settings.regulation_version)
+            if count == 0:
+                raise LookupError("nothing ingested yet, run annexa-admin ingest-act")
             return f"{count} chunks ingested"
 
         await check("database", database)
