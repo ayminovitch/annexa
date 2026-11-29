@@ -154,3 +154,14 @@
     }
   });
 })();
+
+document.addEventListener("click", (event) => {
+  const chip = event.target.closest("[data-question]");
+  if (!chip) return;
+  const box = document.getElementById("question");
+  if (!box) return;
+  box.value = chip.dataset.question;
+  box.focus();
+  const form = document.getElementById("ask-form");
+  if (form && form.requestSubmit) form.requestSubmit();
+});

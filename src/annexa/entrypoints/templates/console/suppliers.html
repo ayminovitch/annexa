@@ -40,15 +40,25 @@
   </table>
 </div>
 {% else %}
-<p class="empty">No suppliers recorded yet. Add a bought tool from the catalogue below, or record the supplier on an existing system's page.</p>
+<p class="empty">No suppliers yet. Pick a tool you use below, or record the supplier on a system's page.</p>
 {% endif %}
 
 {% if can("systems:write") %}
 <section class="sheet" aria-labelledby="cat-title">
   <h2 id="cat-title">Add a bought tool</h2>
-  <p>Pick a common tool to start from a typical description. You can edit it before adding it to the register.</p>
-  {% set prefill = None %}
-  {% include "partials/catalog_picker.html" %}
+  <p>Pick the tool you use. Annexa starts the register entry from a typical description, and you edit it to say how you actually use it before adding it.</p>
+  <div class="tool-groups">
+    {% for category, entries in catalog.categories() %}
+    <section aria-label="{{ category }}">
+      <h3>{{ category }}</h3>
+      <ul class="tool-grid">
+        {% for entry in entries %}
+        <li><a href="/console/systems?add={{ entry.key }}#add-title"><span class="tool-mark" aria-hidden="true">{{ entry.name[:1] }}</span><span><strong>{{ entry.name }}</strong><span class="vendor">{{ entry.vendor }}</span></span><span class="add">Add</span></a></li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </div>
 </section>
 {% endif %}
 {% endblock %}

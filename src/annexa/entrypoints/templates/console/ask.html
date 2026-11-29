@@ -6,12 +6,22 @@
   <h1 id="ask-title">Ask the AI Act.</h1>
   <p>Answers quote the regulation and cite the articles they come from. They aren't legal advice.</p>
 </section>
+<section class="sheet ask-sheet" aria-label="Ask a question">
 <form id="ask-form" class="ask" action="/console/ask/stream" method="post">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label for="question">Your question</label>
   <textarea id="question" name="question" rows="3" maxlength="2000" required placeholder="Does a deployer of a high-risk system need a fundamental rights impact assessment?"></textarea>
   <div class="actions"><button type="submit">Ask</button></div>
 </form>
+<p class="examples-label" id="examples-label">Or start from a common question</p>
+<ul class="examples" aria-labelledby="examples-label">
+  <li><button type="button" data-question="Does a deployer of a high-risk system need a fundamental rights impact assessment?">Do deployers need a fundamental rights impact assessment?</button></li>
+  <li><button type="button" data-question="When must a chatbot tell people they are talking to an AI system?">When must a chatbot say it's AI?</button></li>
+  <li><button type="button" data-question="Is a CV screening tool a high-risk AI system?">Is CV screening high-risk?</button></li>
+  <li><button type="button" data-question="How quickly must a serious incident be reported, and to whom?">How fast must serious incidents be reported?</button></li>
+  <li><button type="button" data-question="What does AI literacy under Article 4 require from employers?">What does Article 4 AI literacy require?</button></li>
+</ul>
+</section>
 <section id="answer" class="answer" aria-live="polite" hidden>
   <h2>Answer</h2>
   <div id="answer-text" class="answer-text"></div>
