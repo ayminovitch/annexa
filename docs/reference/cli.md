@@ -1,0 +1,28 @@
+# Command line
+
+`annexa-admin` runs inside the API container. With Docker Compose, prefix each command with `docker compose exec api`.
+
+```bash
+docker compose exec api annexa-admin --help
+```
+
+| Command | What it does |
+| --- | --- |
+| `bootstrap --tenant NAME --email EMAIL` | Create an organisation and its owner. Prompts for the password, and prints the organisation id and the CI webhook secret once. |
+| `seed-demo [--password PASSWORD]` | Create *Demo GmbH* with sample systems, evidence, a drift event and an incident, and print the sign-in details. |
+| `db-init` | Create the pgvector extension and the restricted application database role. Needed once on a new database you manage yourself. |
+| `ingest-act [--source PATH_OR_URL]` | Download the AI Act, split it by article, embed it and store it for Ask the Act. Pass a saved HTML file if EUR-Lex blocks the download. |
+| `eval [--llm] [--dataset PATH]` | Run a classification test set and print accuracy, under-classifications and misses. Exits 1 below the threshold. |
+| `doctor` | Check the database, Redis, language model, embeddings and regulation index live. |
+| `openapi [--output PATH]` | Write the HTTP API's OpenAPI document as JSON. |
+
+## Scanner
+
+`annexa-scan` is a separate package for finding AI components in code.
+
+| Command | What it does |
+| --- | --- |
+| `annexa-scan scan PATH` | List AI libraries and model identifiers with their first location. |
+| `annexa-scan scan PATH -f cyclonedx -o FILE` | Write a CycloneDX 1.6 AI-BOM. |
+| `annexa-scan scan PATH --fail-on-findings` | Exit 1 if anything is found. |
+| `annexa-scan report PATH` | Send a signed AI-BOM to Annexa from CI. |

@@ -1,0 +1,96 @@
+site_name: Annexa
+site_description: Open-source EU AI Act compliance for teams that build or use AI.
+site_url: https://ayminovitch.github.io/annexa/
+repo_url: https://github.com/ayminovitch/annexa
+repo_name: ayminovitch/annexa
+edit_uri: edit/master/docs/
+copyright: Apache 2.0. Annexa is software, not legal advice.
+
+theme:
+  name: material
+  font: false
+  language: en
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Dark theme
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Light theme
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+    - toc.follow
+
+extra_css:
+  - assets/css/annexa.css
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+plugins:
+  - search
+
+nav:
+  - Home: index.md
+  - Get started:
+      - Quickstart: getting-started/quickstart.md
+      - Your first system: getting-started/first-system.md
+      - Language models: getting-started/language-models.md
+  - Concepts:
+      - The AI Act in brief: concepts/ai-act-basics.md
+      - How Annexa works: concepts/how-annexa-works.md
+  - Guides:
+      - Compliance officers: guides/compliance-officers.md
+      - Engineers: guides/engineers.md
+      - Auditors: guides/auditors.md
+      - Article 50 transparency: guides/article-50.md
+      - Drift checks in CI: ci-integration.md
+  - Run it:
+      - Operations: operations.md
+      - Performance: performance.md
+  - Reference:
+      - HTTP API: reference/api.md
+      - Command line: reference/cli.md
+      - Roles and permissions: reference/roles.md
+      - Configuration: reference/configuration.md
+  - Design decisions:
+      - Deterministic core: adr/0001-deterministic-core-probabilistic-edge.md
+      - Tenant isolation: adr/0002-tenant-isolation.md
+      - Evidence ledger: adr/0003-evidence-ledger.md
+      - Screening and evals: adr/0004-screening-and-evals.md

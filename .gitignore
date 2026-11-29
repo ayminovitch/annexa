@@ -42,3 +42,6 @@ skills/
 !*.tfvars.example
 deploy/terraform/aws/backend.tf
 crash.log
+
+/site/
+/docs/openapi.json

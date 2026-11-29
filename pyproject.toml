@@ -71,6 +71,9 @@ dev = [
     "bandit>=1.8",
     "types-reportlab>=5.1.0.20261122",
 ]
+docs = [
+    "mkdocs-material>=9.6",
+]
 
 [build-system]
 requires = ["hatchling"]

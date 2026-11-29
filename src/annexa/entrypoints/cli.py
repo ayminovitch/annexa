@@ -1,4 +1,5 @@
 import asyncio
+import json
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Annotated
@@ -16,6 +17,7 @@ from annexa.entrypoints.demo_seed import (
     seed_demo,
 )
 from annexa.entrypoints.di import Container
+from annexa.entrypoints.http.app import create_app
 from annexa.evals.runner import (
     KEYWORD_BASELINE_MIN_ACCURACY,
     EvalReport,
@@ -246,3 +248,21 @@ def doctor() -> None:
 
 if __name__ == "__main__":
     app()
+
+
+@app.command("openapi", help="Write the HTTP API's OpenAPI document as JSON.")
+def openapi(
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", "-o", help="File to write. Prints to stdout if omitted."),
+    ] = None,
+) -> None:
+    async def work(container: Container) -> str:
+        return json.dumps(create_app(lambda: container).openapi(), indent=2)
+
+    document = _run(work)
+    if output is None:
+        typer.echo(document)
+    else:
+        output.write_text(document + "\n", encoding="utf-8")
+        typer.echo(f"Wrote {output}")

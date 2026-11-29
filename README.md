@@ -4,10 +4,13 @@
 [![CodeQL](https://github.com/ayminovitch/annexa/actions/workflows/codeql.yml/badge.svg)](https://github.com/ayminovitch/annexa/actions/workflows/codeql.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 ![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)
+[![Docs](https://img.shields.io/badge/docs-ayminovitch.github.io%2Fannexa-14213d.svg)](https://ayminovitch.github.io/annexa/)
 
 **EU AI Act compliance as code.** Annexa finds the AI systems in your codebase, works out which AI Act obligations apply to each one and from when, routes every classification through human review, and keeps a signed, tamper-evident record of how those systems behave in production.
 
 ![The Annexa console: deadline timeline and register of AI systems](docs/images/console-register.png)
+
+**[Read the documentation](https://ayminovitch.github.io/annexa/)** for a quickstart, guides for compliance officers, engineers and auditors, and the API reference.
 
 > **Not legal advice.** Annexa is an engineering tool. Its rule pack is a good-faith reading of the AI Act and the Digital Omnibus, and must be reviewed by qualified counsel before anyone relies on it.
 
@@ -80,7 +83,7 @@ flowchart LR
 | **Identity** | Argon2id passwords, 15-minute access tokens re-checked against the user on every request, rotating refresh tokens with reuse detection, password reset by e-mail, TOTP two-step sign-in with recovery codes, and per-organisation OIDC single sign-on with PKCE. Five roles, eleven permissions, scoped API keys. |
 | **Tenant isolation** | Explicit tenant in every unit of work, tenant filters in every repository, and PostgreSQL row-level security with a non-superuser application role ([ADR 0002](docs/adr/0002-tenant-isolation.md)). |
 | **Audit and GDPR** | Append-only audit log of every change with actor, IP and request id. User erasure, a full organisation export as NDJSON, and organisation deletion with typed confirmation. |
-| **Notifications** | Transactional outbox with leases, jittered backoff and dead-lettering to Slack, Teams, signed webhooks and SMTP. Webhook delivery resolves DNS, rejects non-public addresses and pins the checked IP. |
+| **Notifications** | Transactional outbox with leases, jittered backoff and dead-lettering to Slack, Teams, webhooks and SMTP. Webhook delivery resolves DNS, rejects non-public addresses and pins the checked IP. |
 | **Observability** | Prometheus RED metrics per route, LLM call metrics and gauges for outbox backlog, stale systems and overdue incidents; alert rules included. Optional OpenTelemetry tracing and Sentry with header scrubbing. JSON logs with request ids. |
 | **Language models** | OpenRouter, Anthropic, Gemini and any OpenAI-compatible endpoint, with separate embedding providers. `annexa-admin doctor` checks every dependency live. |
 
