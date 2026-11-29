@@ -759,6 +759,22 @@ async def download_trust_answers(
     )
 
 
+@router.post("/systems/{system_id}/monitoring", dependencies=[Csrf])
+async def save_monitoring(
+    system_id: uuid.UUID, request: Request, principal: ConsolePrincipal, container: ContainerDep
+) -> Response:
+    form = await request.form()
+    outcomes = [str(v) for v in form.getlist("favourable")]
+    extra = str(form.get("extra") or "")
+    outcomes += [o for o in (x.strip() for x in extra.split(",")) if o]
+    target = f"/console/systems/{system_id}#mon-title"
+    try:
+        await container.monitoring.set_favourable(principal, SystemId(system_id), outcomes)
+    except DomainError as exc:
+        return done(container, target, exc.detail, "error")
+    return done(container, target, "Monitoring settings saved.")
+
+
 async def _system_context(
     container: Container, principal: Principal, system_id: SystemId
 ) -> dict[str, Any]:
@@ -811,7 +827,13 @@ async def _system_context(
     ]
     transparency = await container.transparency.view(principal, system_id)
     supplier = await container.suppliers.view(principal, system_id)
+    monitoring = (
+        await container.monitoring.view(principal, system_id)
+        if principal.can(Permission.EVIDENCE_READ)
+        else None
+    )
     return {
+        "monitoring": monitoring,
         "system": system,
         "supplier": supplier,
         "obligations": obligations,

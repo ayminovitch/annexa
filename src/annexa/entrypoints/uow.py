@@ -8,6 +8,9 @@ from annexa.compliance.infrastructure.literacy_orm import (
     SqlAlchemyLearnerRepository,
     SqlAlchemyModuleRepository,
 )
+from annexa.compliance.infrastructure.monitoring_orm import (
+    SqlAlchemyMonitoringSettingsRepository,
+)
 from annexa.compliance.infrastructure.orm import (
     SqlAlchemyIncidentRepository,
     SqlAlchemyTransparencyRepository,
@@ -83,6 +86,7 @@ class AppUnitOfWork(SqlAlchemyUnitOfWork):
         self.literacy_modules = SqlAlchemyModuleRepository(s, t)
         self.learners = SqlAlchemyLearnerRepository(s, t)
         self.completions = SqlAlchemyCompletionRepository(s, t)
+        self.monitoring = SqlAlchemyMonitoringSettingsRepository(s, t)
 
     async def __aenter__(self) -> Self:
         await super().__aenter__()

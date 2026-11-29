@@ -7,6 +7,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     ForeignKey,
+    Index,
     Integer,
     String,
     UniqueConstraint,
@@ -19,7 +20,11 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column
 
-from annexa.evidence.application.service import EvidenceRepository, EvidenceStats
+from annexa.evidence.application.service import (
+    EvidenceObservation,
+    EvidenceRepository,
+    EvidenceStats,
+)
 from annexa.evidence.domain.ledger import Checkpoint, EvidenceEntry, EvidenceFields
 from annexa.shared.domain.ids import EvidenceId, SystemId, TenantId
 from annexa.shared.infrastructure.database import Base, TenantScoped
@@ -30,6 +35,7 @@ class EvidenceEntryModel(Base):
     __table_args__ = (
         UniqueConstraint("tenant_id", "idempotency_key", name="uq_evidence_tenant_idempotency"),
         UniqueConstraint("system_id", "sequence_no", name="uq_evidence_system_seq"),
+        Index("ix_evidence_system_recorded", "system_id", "recorded_at"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
@@ -309,6 +315,38 @@ class SqlAlchemyEvidenceRepository(TenantScoped, EvidenceRepository):
             )
         )
         return {SystemId(sid): at for sid, at in result.all()}
+
+    async def observations(
+        self, system_id: SystemId, since: datetime, limit: int
+    ) -> list[EvidenceObservation]:
+        result = await self._session.execute(
+            self._scope(
+                select(
+                    EvidenceEntryModel.recorded_at,
+                    EvidenceEntryModel.decision_outcome,
+                    EvidenceEntryModel.human_override,
+                    EvidenceEntryModel.latency_ms,
+                    EvidenceEntryModel.payload["group"].astext,
+                )
+                .where(
+                    EvidenceEntryModel.system_id == system_id,
+                    EvidenceEntryModel.recorded_at > since,
+                )
+                .order_by(EvidenceEntryModel.recorded_at.desc())
+                .limit(limit),
+                EvidenceEntryModel.tenant_id,
+            )
+        )
+        return [
+            EvidenceObservation(
+                recorded_at=at,
+                decision_outcome=outcome,
+                human_override=override,
+                latency_ms=latency,
+                group=group or None,
+            )
+            for at, outcome, override, latency, group in result.all()
+        ]
 
     async def purge_through(self, system_id: SystemId, sequence_no: int) -> int:
         await self._session.execute(

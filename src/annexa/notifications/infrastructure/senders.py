@@ -26,6 +26,7 @@ EVENT_TITLES = {
     "drift.detected": "AI components changed",
     "incident.opened": "Serious incident opened",
     "supplier.responded": "Supplier answered the AI questionnaire",
+    "monitoring.alert": "Post-market monitoring alert",
 }
 
 
@@ -48,6 +49,7 @@ def summarise(message: OutboxMessage) -> str:
         "report_due_at",
         "respondent",
         "missing",
+        "alerts",
     ):
         if key in message.payload:
             lines.append(f"{key.replace('_', ' ')}: {message.payload[key]}")

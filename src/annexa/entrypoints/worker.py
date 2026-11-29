@@ -44,6 +44,10 @@ celery_app.conf.update(
             "task": "annexa.evidence.checkpoint",
             "schedule": 3600.0,
         },
+        "check-monitoring": {
+            "task": "annexa.monitoring.check",
+            "schedule": 86400.0,
+        },
         "apply-retention": {
             "task": "annexa.retention.apply",
             "schedule": 86400.0,
@@ -156,3 +160,10 @@ def checkpoint_task() -> int:
 def retention_task() -> dict[str, int]:
     loop, container = _ensure_runtime()
     return loop.run_until_complete(apply_retention(container))
+
+
+@celery_app.task(name="annexa.monitoring.check")
+def check_monitoring_task() -> dict[str, int]:
+    loop, container = _ensure_runtime()
+    summary = loop.run_until_complete(container.monitoring.check_all())
+    return {"checked": summary.checked, "alerted": summary.alerted}

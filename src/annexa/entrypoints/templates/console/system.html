@@ -262,6 +262,64 @@
   </section>
   {% endif %}
 
+  {% if monitoring %}
+  {% set r = monitoring.report %}
+  <section class="sheet" aria-labelledby="mon-title">
+    <div class="section-head">
+      <h2 id="mon-title">Post-market monitoring</h2>
+      <span class="hint">Last 12 weeks of evidence{% if monitoring.settings.last_checked_at %} · checked {{ monitoring.settings.last_checked_at.strftime("%-d %b %Y") }}{% endif %}</span>
+    </div>
+    {% if r.total == 0 %}
+    <p class="empty">No evidence in the last 12 weeks. Send runtime decisions through the API, the SDK or OpenTelemetry to monitor this system after release.</p>
+    {% else %}
+    {% if r.alerts %}
+    <ul class="mon-alerts" role="list">
+      {% for a in r.alerts %}<li><strong>{{ a.message }}</strong> <span class="hint">{{ a.article }}</span></li>{% endfor %}
+    </ul>
+    {% else %}
+    <p class="ledger-verdict ok">No alerts. Overrides, outcomes, response times and evidence volume are within their usual range.</p>
+    {% endif %}
+    <dl class="mon-stats">
+      <div><dt>Decisions, last 7 days</dt><dd>{{ r.recent }}</dd></div>
+      <div><dt>Overruled by a person</dt><dd>{% if r.override_rate_recent is not none %}{{ (100 * r.override_rate_recent)|round|int }}%{% else %}None{% endif %}{% if r.override_rate_baseline is not none %} <span class="hint">vs {{ (100 * r.override_rate_baseline)|round|int }}% before</span>{% endif %}</dd></div>
+      {% if r.disparity_ratio is not none %}<div><dt>Lowest group's rate vs highest</dt><dd>{{ (100 * r.disparity_ratio)|round|int }}%</dd></div>{% endif %}
+    </dl>
+    {% set peak = r.weeks|map(attribute="count")|max %}
+    <figure class="mon-weeks">
+      <figcaption class="hint">Decisions per week. The darker part was overruled by a person.</figcaption>
+      <div class="mon-bars">
+        {% for w in r.weeks %}
+        <div class="mon-week" title="{{ w.start.strftime('%-d %b') }}: {{ w.count }} decisions{% if w.override_rate is not none %}, {{ (100 * w.override_rate)|round|int }}% overruled{% endif %}">
+          <span class="mon-bar" style="height: {{ (100 * w.count / peak)|round|int if peak else 0 }}%"><i style="height: {{ (100 * (w.override_rate or 0))|round|int }}%"></i></span>
+          <span class="mon-label">{{ w.start.strftime("%-d %b") if loop.index0 % 3 == 0 else "" }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </figure>
+    {% if r.groups %}
+    <p class="hint mon-groups-title" id="mon-groups-title">Favourable outcomes by group, last 28 days</p>
+    <table class="mon-groups" aria-labelledby="mon-groups-title">
+      <thead><tr><th scope="col">Group</th><th scope="col">Decisions</th><th scope="col">Favourable</th></tr></thead>
+      <tbody>{% for g in r.groups %}<tr><td>{{ g.group }}</td><td>{{ g.count }}</td><td>{{ (100 * g.favourable_rate)|round|int }}%</td></tr>{% endfor %}</tbody>
+    </table>
+    {% endif %}
+    {% endif %}
+    {% if can("systems:write") %}
+    <details class="supplier-edit">
+      <summary>Compare outcomes across groups</summary>
+      <form method="post" action="/console/systems/{{ system.id }}/monitoring" class="stack">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <p class="hint">Tick the outcomes that are good for the person affected, such as <em>shortlisted</em> or <em>approved</em>. Annexa then compares how often each group gets them, using the <code>group</code> field in the evidence, and alerts you when a group's rate falls below four-fifths of the best.</p>
+        {% for o in monitoring.outcomes %}<label class="check"><input type="checkbox" name="favourable" value="{{ o }}"{% if o in monitoring.settings.favourable_outcomes %} checked{% endif %}> {{ o }}</label>{% endfor %}
+        <label for="extra">Other favourable outcomes <span class="optional">comma-separated</span></label>
+        <input id="extra" name="extra" maxlength="500">
+        <button type="submit">Save</button>
+      </form>
+    </details>
+    {% endif %}
+  </section>
+  {% endif %}
+
   <section class="sheet" aria-labelledby="inc-title">
     <h2 id="inc-title">Serious incidents</h2>
     {% if incidents %}

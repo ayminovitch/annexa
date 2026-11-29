@@ -75,6 +75,10 @@ curl -X POST https://annexa.example.com/evidence \
 
 `Idempotency-Key` is required. Sending the same key and body again returns the original entry with `200`; the same key with a different body returns `409`. Don't put personal data in `payload` unless you need it; redact it first if you do.
 
+### With OpenTelemetry
+
+If your services already send OpenTelemetry traces, point a Collector exporter at `/otlp/v1/traces` and spans with `gen_ai.*` attributes become evidence, with no code changes. Set `annexa.decision_outcome`, `annexa.human_override` and `annexa.group` on the span to make the monitoring report more useful. See [Post-market monitoring](monitoring.md).
+
 ## Find AI in your code
 
 The scanner reads Python, JavaScript, TypeScript and notebooks without running them, and lists AI libraries and model identifiers with their versions and locations.
@@ -89,7 +93,7 @@ In GitHub Actions, the Annexa action posts a signed AI-BOM on every pull request
 
 ## Get notified
 
-Owners and admins can add notification targets for Slack, Microsoft Teams, e-mail or a webhook through `/integrations/notification-targets`. Annexa sends `assessment.requested`, `system.approved`, `assessment.rejected`, `system.stale`, `system.retired`, `drift.detected`, `incident.opened` and `supplier.responded` through a transactional outbox, with retries and dead-lettering. Each webhook request carries the event name in `X-Annexa-Event` and the message id in `Idempotency-Key`, so you can drop duplicates.
+Owners and admins can add notification targets for Slack, Microsoft Teams, e-mail or a webhook through `/integrations/notification-targets`. Annexa sends `assessment.requested`, `system.approved`, `assessment.rejected`, `system.stale`, `system.retired`, `drift.detected`, `incident.opened`, `supplier.responded` and `monitoring.alert` through a transactional outbox, with retries and dead-lettering. Each webhook request carries the event name in `X-Annexa-Event` and the message id in `Idempotency-Key`, so you can drop duplicates.
 
 ## Article 50 checks in your pipeline
 

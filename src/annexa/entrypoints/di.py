@@ -7,6 +7,7 @@ from annexa.assessment.application.llm_classifier import LlmClassifier
 from annexa.assessment.application.services import RegisterService
 from annexa.assessment.domain.ports import UseCaseClassifier
 from annexa.compliance.application.literacy import LiteracyService
+from annexa.compliance.application.monitoring import MonitoringService
 from annexa.compliance.application.services import ComplianceService
 from annexa.compliance.application.suppliers import SupplierService
 from annexa.compliance.application.transparency import TransparencyService
@@ -216,6 +217,7 @@ class Container:
             lambda tenant: self.uow(tenant_id=tenant, bypass=tenant is None),
             self.clock,
         )
+        self.monitoring = MonitoringService(self.scoped, lambda: self.uow(bypass=True), self.clock)
         self.trust = TrustService(
             self.scoped,
             lambda tenant: self.uow(tenant_id=tenant, bypass=tenant is None),

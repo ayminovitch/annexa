@@ -40,6 +40,7 @@ KNOWN_EVENTS = frozenset(
         "drift.detected",
         "incident.opened",
         "supplier.responded",
+        "monitoring.alert",
     }
 )
 

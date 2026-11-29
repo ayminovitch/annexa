@@ -40,6 +40,15 @@ class EvidenceStats:
     last_recorded_at: datetime | None
 
 
+@dataclass(frozen=True, kw_only=True)
+class EvidenceObservation:
+    recorded_at: datetime
+    decision_outcome: str
+    human_override: bool
+    latency_ms: int
+    group: str | None
+
+
 class EvidenceRepository(Protocol):
     async def lock_system_chain(self, tenant_id: TenantId, system_id: SystemId) -> None: ...
 
@@ -74,6 +83,10 @@ class EvidenceRepository(Protocol):
     async def systems_with_checkpoints(self) -> list[tuple[TenantId, SystemId]]: ...
 
     async def last_recorded(self, system_ids: list[SystemId]) -> dict[SystemId, datetime]: ...
+
+    async def observations(
+        self, system_id: SystemId, since: datetime, limit: int
+    ) -> list[EvidenceObservation]: ...
 
 
 class EvidenceUnitOfWork(UnitOfWork, Protocol):
@@ -150,6 +163,12 @@ class EvidenceLedgerService:
         self._clock = clock
         self._signer = signer
         self._system_uow_factory = system_uow_factory
+
+    async def system_names(self, actor: Principal) -> dict[str, SystemId]:
+        require(actor, Permission.EVIDENCE_WRITE)
+        async with self._uow_factory(actor) as uow:
+            systems = await uow.systems.list_all(limit=10_000, offset=0)
+        return {s.name.lower(): s.id for s in systems if s.state != SystemState.RETIRED}
 
     async def ingest(self, actor: Principal, cmd: IngestEvidenceCommand) -> IngestEvidenceResult:
         require(actor, Permission.EVIDENCE_WRITE)

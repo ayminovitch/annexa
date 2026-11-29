@@ -42,6 +42,8 @@ Access tokens
 | `/trust-page` | The organisation's public trust page settings. |
 | `/trust/answers` | Draft answers to a customer's AI questionnaire. |
 | `/evidence` | Record runtime decisions in the ledger. |
+| `/otlp/v1/traces` | Receive OpenTelemetry traces as evidence. |
+| `/systems/{id}/monitoring` | The post-market monitoring report and favourable outcomes. |
 | `/systems/{id}/ledger/verify` | Verify a system's evidence chain and checkpoints. |
 | `/incidents` | Article 73 serious incidents. |
 | `/screenings` | Screen a description without adding it to the register. |

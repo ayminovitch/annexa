@@ -300,3 +300,19 @@ a.button:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; 
 .module-edit form { margin-top: 1rem; }
 .inline-actions { display: flex; gap: 1rem; flex-wrap: wrap; } .inline-actions form { margin: 0; } .people-import { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); }
 .cov-bar { display: block; height: 0.5rem; background: var(--rule); } .cov-bar i { display: block; height: 100%; background: var(--ink); }
+
+.mon-alerts { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.5rem; }
+.mon-alerts li { padding: 0.65rem 0.85rem; border-left: 4px solid var(--tier-high_risk); background: var(--paper); }
+.mon-alerts .hint { display: block; margin-top: 0.2rem; }
+.mon-stats { display: flex; flex-wrap: wrap; gap: 1rem 2.5rem; margin: 1rem 0; }
+.mon-stats dt { font-size: var(--step--1); color: var(--ink-soft); }
+.mon-stats dd { margin: 0.2rem 0 0; font: 700 var(--step-1)/1.2 var(--display); }
+.mon-weeks { margin: 1.25rem 0 0; }
+.mon-bars { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0.35rem; height: 8rem; align-items: end; margin-top: 0.5rem; }
+.mon-week { display: grid; grid-template-rows: 1fr auto; height: 100%; }
+.mon-bar { align-self: end; display: flex; flex-direction: column; justify-content: flex-end; background: #b9c4da; min-height: 2px; }
+.mon-bar i { display: block; background: var(--ink); }
+.mon-label { font-size: 0.7rem; color: var(--ink-soft); min-height: 1rem; padding-top: 0.25rem; white-space: nowrap; }
+.mon-groups-title { margin: 1.25rem 0 0.25rem; }
+.mon-groups { margin-top: 0; border-collapse: collapse; min-width: 20rem; }
+.mon-groups th, .mon-groups td { text-align: left; padding: 0.4rem 1.5rem 0.4rem 0; border-bottom: 1px solid var(--rule); }

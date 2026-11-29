@@ -21,6 +21,7 @@ from annexa.entrypoints.http.routes import (
     integrations,
     literacy,
     metrics,
+    monitoring,
     regulation,
     supplier_portal,
     suppliers,
@@ -28,6 +29,7 @@ from annexa.entrypoints.http.routes import (
     transparency,
     trust,
 )
+from annexa.entrypoints.http.routes.monitoring import MAX_OTLP_BYTES, OTLP_PATHS
 from annexa.entrypoints.http.routes.transparency import MEDIA_UPLOAD_PATHS
 from annexa.entrypoints.paths import STATIC_DIR
 from annexa.entrypoints.telemetry import setup_sentry, setup_tracing
@@ -66,7 +68,10 @@ def create_app(container_factory: Callable[[], Container] = Container) -> FastAP
         RequestContextMiddleware,
         max_body_bytes=settings.max_request_bytes,
         hsts=settings.is_production,
-        upload_limits={path: MAX_MEDIA_BYTES for path in MEDIA_UPLOAD_PATHS},
+        upload_limits={
+            **{path: MAX_MEDIA_BYTES for path in MEDIA_UPLOAD_PATHS},
+            **{path: MAX_OTLP_BYTES for path in OTLP_PATHS},
+        },
     )
     for module in (
         health,
@@ -84,6 +89,7 @@ def create_app(container_factory: Callable[[], Container] = Container) -> FastAP
         supplier_portal,
         trust,
         literacy,
+        monitoring,
     ):
         app.include_router(module.router)
     app.include_router(trust.public_router)

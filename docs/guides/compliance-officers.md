@@ -81,5 +81,6 @@ If your administrator has connected a language model and loaded the regulation, 
 - [ ] Check **Incidents** for anything open or close to its deadline.
 - [ ] Check **Suppliers** for missing answers and reviews that are due.
 - [ ] Check **AI literacy** for people with training to do, and add new joiners.
+- [ ] Read any **Post-market monitoring** alerts on high-risk systems, and record what you found.
 - [ ] Look for systems in the *stale* state: their code changed since approval.
 - [ ] Skim the **Audit log** for unexpected changes.

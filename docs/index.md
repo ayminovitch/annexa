@@ -31,6 +31,7 @@ Any organisation that builds or uses AI systems and has customers, users or staf
 | **Article 50 transparency** | A questionnaire per system, ready-to-use disclosure wording in four languages, a chatbot disclosure checker and an inspector for AI markings in generated files. |
 | **Documents** | Drafts of the Annex IV technical documentation, the Article 27 FRIA, the Article 50 notice and the Annex VIII registration data, in Word, PDF or Markdown. |
 | **Evidence ledger** | A hash-chained, append-only record of runtime decisions, signed every hour with Ed25519. |
+| **Post-market monitoring** | Evidence from OpenTelemetry traces, weekly reports, and alerts when overrides rise, outcomes shift, responses slow, evidence stops or one group fares worse than another. |
 | **Drift detection** | A GitHub Action finds AI libraries and models in your code and sends systems back to review when they change. |
 | **Serious incidents** | Article 73 reporting clocks computed from when you became aware. |
 
