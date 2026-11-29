@@ -2,13 +2,16 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, File, Query, UploadFile
+from fastapi import APIRouter, File, Form, Query, UploadFile
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
+from annexa.compliance.application.marking import MarkedMedia
 from annexa.compliance.application.transparency import (
     TransparencyAnswers,
     TransparencyView,
 )
+from annexa.compliance.domain.marking import SourceType
 from annexa.compliance.domain.media import MAX_MEDIA_BYTES, inspect_media
 from annexa.compliance.domain.notices import NoticeLanguage
 from annexa.compliance.domain.transparency import (
@@ -19,11 +22,17 @@ from annexa.compliance.domain.transparency import (
     check_disclosure,
 )
 from annexa.entrypoints.http.deps import ContainerDep, PrincipalDep
+from annexa.entrypoints.http.downloads import disposition, slug
 from annexa.shared.domain.exceptions import PayloadTooLargeError
 from annexa.shared.domain.ids import SystemId
 
 router = APIRouter(tags=["Transparency (Article 50)"])
-MEDIA_UPLOAD_PATHS = ("/transparency/inspect-media", "/console/transparency/inspect-media")
+MEDIA_UPLOAD_PATHS = (
+    "/transparency/inspect-media",
+    "/console/transparency/inspect-media",
+    "/transparency/mark-media",
+    "/console/transparency/mark-media",
+)
 
 Text = Annotated[str, Field(max_length=MAX_TEXT)]
 
@@ -220,3 +229,41 @@ async def inspect_media_file(
         machine_readable_marking=result.machine_readable_marking,
         note=result.note,
     )
+
+
+def marked_response(marked: MarkedMedia, filename: str | None) -> Response:
+    stem = slug((filename or "generated").rsplit(".", 1)[0]) or "generated"
+    return Response(
+        marked.data,
+        media_type=marked.mime_type,
+        headers={
+            "Content-Disposition": disposition(f"{stem}-marked.{marked.extension}"),
+            "X-Annexa-Marking": ",".join(marked.methods),
+        },
+    )
+
+
+@router.post(
+    "/transparency/mark-media",
+    response_class=Response,
+    responses={200: {"content": {"application/octet-stream": {}}}},
+    description=(
+        "Add IPTC AI source metadata, and C2PA content credentials when a signing certificate "
+        "is configured, to a generated file. Returns the marked file."
+    ),
+)
+async def mark_media_file(
+    principal: PrincipalDep,
+    container: ContainerDep,
+    file: Annotated[UploadFile, File()],
+    source: Annotated[SourceType, Form()] = SourceType.CREATED,
+    system_id: Annotated[uuid.UUID | None, Form()] = None,
+) -> Response:
+    marked = await container.marking.mark(
+        principal,
+        await read_upload(file),
+        source=source,
+        system_id=SystemId(system_id) if system_id else None,
+        title=file.filename or "",
+    )
+    return marked_response(marked, file.filename)

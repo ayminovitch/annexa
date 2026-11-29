@@ -1,10 +1,16 @@
+import io
 import json
 import re
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+import pytest
 from httpx import AsyncClient
+from PIL import Image
 
+from annexa.compliance.domain.media import inspect_media
+from annexa.compliance.infrastructure.c2pa_signer import C2paSigner, make_test_certificate
+from annexa.entrypoints.di import Container
 from annexa.identity.domain.entities import Role
 from tests.integration.conftest import Org
 from tests.integration.test_console import HTML, sign_in
@@ -235,3 +241,123 @@ async def test_console_guides_a_new_organisation(
     hidden = await client.post("/console/onboarding/hide", data={"csrf": token})
     assert hidden.status_code == 303
     assert "Getting started" not in (await client.get("/console", headers=HTML)).text
+
+
+def png() -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", (8, 8), (10, 120, 60)).save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+async def test_mark_media_adds_iptc_without_a_signing_certificate(
+    client: AsyncClient,
+    container: Container,
+    make_org: Callable[[str], Awaitable[Org]],
+    make_user: Callable[[Org, Role], Awaitable[dict[str, str]]],
+) -> None:
+    org = await make_org("Acme")
+    system = await create_system(client, org.owner_headers, name="Ava")
+    assert not container.marking.c2pa_enabled
+
+    marked = await client.post(
+        "/transparency/mark-media",
+        data={"source": "compositeWithTrainedAlgorithmicMedia", "system_id": system["id"]},
+        files={"file": ("Hero Banner.png", png(), "image/png")},
+        headers=org.owner_headers,
+    )
+    assert marked.status_code == 200, marked.text
+    assert marked.headers["content-type"] == "image/png"
+    assert marked.headers["x-annexa-marking"] == "iptc"
+    assert "hero-banner-marked.png" in marked.headers["content-disposition"]
+    assert b"Ava (Acme)" in marked.content
+    found = inspect_media(marked.content)
+    assert found.ai_source_type == "compositeWithTrainedAlgorithmicMedia"
+
+    audio = await client.post(
+        "/transparency/mark-media",
+        files={"file": ("voice.wav", b"RIFF\x00\x00\x00\x00WAVE" + b"\x00" * 32, "audio/wav")},
+        headers=org.owner_headers,
+    )
+    assert audio.status_code == 415
+    assert "signing certificate" in audio.json()["detail"]
+
+    missing = await client.post(
+        "/transparency/mark-media",
+        data={"system_id": "00000000-0000-0000-0000-000000000000"},
+        files={"file": ("a.png", png(), "image/png")},
+        headers=org.owner_headers,
+    )
+    assert missing.status_code == 404
+
+    auditor = await make_user(org, Role.AUDITOR)
+    denied = await client.post(
+        "/transparency/mark-media",
+        files={"file": ("a.png", png(), "image/png")},
+        headers=auditor,
+    )
+    assert denied.status_code == 403
+
+
+async def test_mark_media_signs_content_credentials(
+    client: AsyncClient,
+    container: Container,
+    make_org: Callable[[str], Awaitable[Org]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    chain, key = make_test_certificate("Acme Test")
+    monkeypatch.setattr(
+        container.marking, "_signer", C2paSigner(certificate_chain=chain, private_key=key)
+    )
+    org = await make_org("Acme")
+    marked = await client.post(
+        "/transparency/mark-media",
+        files={"file": ("cover.png", png(), "image/png")},
+        headers=org.owner_headers,
+    )
+    assert marked.status_code == 200, marked.text
+    assert marked.headers["x-annexa-marking"] == "iptc,c2pa"
+    found = inspect_media(marked.content)
+    assert found.c2pa_manifest
+    assert found.ai_source_type == "trainedAlgorithmicMedia"
+
+
+async def test_console_marks_a_generated_file(
+    client: AsyncClient, make_org: Callable[[str], Awaitable[Org]]
+) -> None:
+    org = await make_org("Acme")
+    system = await create_system(client, org.owner_headers, name="Ava")
+    token = await sign_in(client, "owner@acme.test")
+    page_url = f"/console/systems/{system['id']}/transparency"
+    page = (await client.get(page_url, headers=HTML)).text
+    assert "Mark a generated file" in page
+
+    marked = await client.post(
+        "/console/transparency/mark-media",
+        data={"csrf": token, "system_id": system["id"], "source": "trainedAlgorithmicMedia"},
+        files={"file": ("poster.png", png(), "image/png")},
+    )
+    assert marked.status_code == 200, marked.text
+    assert inspect_media(marked.content).ai_source_type == "trainedAlgorithmicMedia"
+
+    refused = await client.post(
+        "/console/transparency/mark-media",
+        data={"csrf": token, "system_id": system["id"], "source": "trainedAlgorithmicMedia"},
+        files={"file": ("notes.txt", b"hello", "text/plain")},
+    )
+    assert refused.status_code == 303
+    assert refused.headers["location"].endswith("/transparency#mark-title")
+    after = (await client.get(page_url, headers=HTML)).text
+    assert "IPTC metadata to JPEG and PNG" in after
+
+    forged = await client.post(
+        "/console/transparency/mark-media",
+        data={"csrf": "wrong", "system_id": system["id"]},
+        files={"file": ("poster.png", png(), "image/png")},
+    )
+    assert forged.status_code in (400, 403)
+
+
+async def test_disclosure_component_is_served(client: AsyncClient) -> None:
+    served = await client.get("/static/ai-disclosure.js")
+    assert served.status_code == 200
+    assert "ai-disclosure" in served.text

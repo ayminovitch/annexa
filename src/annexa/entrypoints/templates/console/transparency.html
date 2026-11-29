@@ -148,5 +148,28 @@
       </form>
     </div>
   </section>
+  {% if can("evidence:write") %}
+  <section class="sheet" aria-labelledby="mark-title">
+    <h2 id="mark-title">Mark a generated file</h2>
+    <p>Article 50(2) asks providers to mark AI-generated images, audio and video in a machine-readable way. Upload a file and download it with the marking added.</p>
+    <ul class="hint-list">
+      <li><strong>IPTC metadata</strong> for JPEG and PNG: tags the file as created or edited by AI, in the format news agencies and image tools read.</li>
+      <li><strong>C2PA content credentials</strong> {% if c2pa_enabled %}for JPEG, PNG, WebP, MP4, WAV and MP3: a signed manifest that records the AI origin and shows tampering.{% else %}are off. An administrator can turn them on by adding a signing certificate.{% endif %}</li>
+    </ul>
+    <form method="post" action="/console/transparency/mark-media" enctype="multipart/form-data" class="stack">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="system_id" value="{{ system.id }}">
+      <label for="mark-file">File</label>
+      <input id="mark-file" name="file" type="file" required accept="image/jpeg,image/png,image/webp,video/mp4,audio/wav,audio/mpeg">
+      <fieldset class="radios">
+        <legend>The file was</legend>
+        <label class="check"><input type="radio" name="source" value="trainedAlgorithmicMedia" checked> Created by AI</label>
+        <label class="check"><input type="radio" name="source" value="compositeWithTrainedAlgorithmicMedia"> Edited with AI, or combines AI and other material</label>
+      </fieldset>
+      <button type="submit">Download marked file</button>
+    </form>
+    <p class="hint">To mark files automatically, call <code>POST /transparency/mark-media</code> from your pipeline. Marks can be lost when files are resized or recompressed, so mark the final file you publish and check it with the inspector above.</p>
+  </section>
+  {% endif %}
 </article>
 {% endblock %}

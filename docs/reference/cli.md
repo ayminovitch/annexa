@@ -15,6 +15,7 @@ docker compose exec api annexa-admin --help
 | `eval [--llm] [--dataset PATH]` | Run a classification test set and print accuracy, under-classifications and misses. Exits 1 below the threshold. |
 | `doctor` | Check the database, Redis, language model, embeddings and regulation index live. |
 | `openapi [--output PATH]` | Write the HTTP API's OpenAPI document as JSON. |
+| `c2pa-test-certificate [--organisation NAME] [--directory DIR]` | Write a self-issued C2PA certificate chain and key for trying content credentials, and print the settings to use. Not trusted by verifiers; use a real certificate in production. |
 
 ## Scanner
 

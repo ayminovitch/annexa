@@ -25,6 +25,7 @@ from annexa.compliance.application.transparency import (
 from annexa.compliance.application.trust import TrustPageInput
 from annexa.compliance.domain.due_diligence import TOPIC_LABELS
 from annexa.compliance.domain.incidents import IncidentSeverity, IncidentStatus
+from annexa.compliance.domain.marking import SourceType
 from annexa.compliance.domain.media import inspect_media
 from annexa.compliance.domain.notices import Notice, NoticeLanguage
 from annexa.compliance.domain.transparency import (
@@ -60,7 +61,7 @@ from annexa.entrypoints.http.downloads import (
 )
 from annexa.entrypoints.http.routes.regulation import _frames
 from annexa.entrypoints.http.routes.suppliers import questionnaire_url
-from annexa.entrypoints.http.routes.transparency import read_upload
+from annexa.entrypoints.http.routes.transparency import marked_response, read_upload
 from annexa.entrypoints.http.session import (
     REFRESH_COOKIE,
     clear_session_cookies,
@@ -1092,6 +1093,30 @@ async def inspect_media_console(
     return render.page(
         request, container, "console/transparency.html", context, principal=principal
     )
+
+
+@router.post("/transparency/mark-media", dependencies=[Csrf])
+async def mark_media_console(
+    request: Request,
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    system_id: Annotated[uuid.UUID, Form()],
+    file: Annotated[UploadFile, File()],
+    source: Annotated[SourceType, Form()] = SourceType.CREATED,
+) -> Response:
+    try:
+        marked = await container.marking.mark(
+            principal,
+            await read_upload(file),
+            source=source,
+            system_id=SystemId(system_id),
+            title=file.filename or "",
+        )
+    except DomainError as exc:
+        return done(
+            container, f"/console/systems/{system_id}/transparency#mark-title", exc.detail, "error"
+        )
+    return marked_response(marked, file.filename)
 
 
 @router.get("/incidents", response_class=HTMLResponse)

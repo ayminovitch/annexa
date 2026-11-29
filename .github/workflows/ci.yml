@@ -93,6 +93,20 @@ jobs:
       - name: Dependency audit
         run: uv export --frozen --no-hashes --no-dev --all-packages --all-extras --no-emit-workspace -o requirements.txt && uvx pip-audit -r requirements.txt --strict
 
+  disclosure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: packages/annexa-disclosure
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Test the disclosure component
+        run: npm test
+
   terraform:
     runs-on: ubuntu-latest
     timeout-minutes: 10

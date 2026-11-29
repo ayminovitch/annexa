@@ -26,6 +26,7 @@ dependencies = [
     "mcp>=2.3.0",
     "jinja2>=3.1.6",
     "python-multipart>=0.0.33",
+    "c2pa-python>=0.39.0",
     "cryptography>=44.0.0",
     "typer>=0.12.3",
     "anyio>=4.6.0",
@@ -50,7 +51,7 @@ observability = [
 ]
 
 [tool.uv.workspace]
-members = ["packages/*"]
+members = ["packages/annexa-scanner", "packages/annexa-sdk"]
 
 [tool.uv.sources]
 annexa-scanner = { workspace = true }
@@ -101,7 +102,7 @@ module = ["tests.*"]
 disable_error_code = ["comparison-overlap", "unreachable"]
 
 [[tool.mypy.overrides]]
-module = ["asyncpg", "asyncpg.*"]
+module = ["asyncpg", "asyncpg.*", "c2pa", "c2pa.*"]
 ignore_missing_imports = true
 
 [tool.ruff]
@@ -165,6 +166,7 @@ forbidden_modules = [
     "langgraph",
     "docx",
     "reportlab",
+    "c2pa",
 ]
 
 [tool.bandit]

@@ -203,6 +203,7 @@ class ConsoleRenderer:
                 "flash": read_flash(container, request),
                 "can": (lambda p: principal is not None and principal.can(Permission(p))),
                 "demo_login": container.auth.demo_available,
+                "c2pa_enabled": container.marking.c2pa_enabled,
             },
             status_code=status_code,
         )

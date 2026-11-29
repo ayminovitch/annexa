@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from importlib.metadata import PackageNotFoundError, version
 
 from redis.asyncio import Redis
 
@@ -7,11 +8,13 @@ from annexa.assessment.application.llm_classifier import LlmClassifier
 from annexa.assessment.application.services import RegisterService
 from annexa.assessment.domain.ports import UseCaseClassifier
 from annexa.compliance.application.literacy import LiteracyService
+from annexa.compliance.application.marking import ContentCredentialSigner, MarkingService
 from annexa.compliance.application.monitoring import MonitoringService
 from annexa.compliance.application.services import ComplianceService
 from annexa.compliance.application.suppliers import SupplierService
 from annexa.compliance.application.transparency import TransparencyService
 from annexa.compliance.application.trust import TrustService
+from annexa.compliance.infrastructure.c2pa_signer import C2paSigner, read_pem
 from annexa.compliance.infrastructure.catalog import load_catalog
 from annexa.config.settings import Settings, get_settings
 from annexa.documents.application.service import DocumentService
@@ -135,6 +138,25 @@ class TenantWebhookSecrets(WebhookSecrets):
         return self._container.cipher.decrypt(encrypted)
 
 
+def _version() -> str:
+    try:
+        return version("annexa")
+    except PackageNotFoundError:
+        return "0"
+
+
+def build_c2pa_signer(settings: Settings) -> ContentCredentialSigner | None:
+    if not settings.c2pa_signing_cert or settings.c2pa_signing_key is None:
+        return None
+    return C2paSigner(
+        certificate_chain=read_pem(settings.c2pa_signing_cert),
+        private_key=read_pem(settings.c2pa_signing_key.get_secret_value()),
+        algorithm=settings.c2pa_signing_alg,
+        tsa_url=settings.c2pa_tsa_url,
+        version=_version(),
+    )
+
+
 class Container:
     def __init__(
         self,
@@ -217,6 +239,7 @@ class Container:
             lambda tenant: self.uow(tenant_id=tenant, bypass=tenant is None),
             self.clock,
         )
+        self.marking = MarkingService(self.scoped, build_c2pa_signer(self.settings))
         self.monitoring = MonitoringService(self.scoped, lambda: self.uow(bypass=True), self.clock)
         self.trust = TrustService(
             self.scoped,

@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from annexa.assessment.application.keyword_classifier import KeywordClassifier
+from annexa.compliance.infrastructure.c2pa_signer import make_test_certificate
 from annexa.entrypoints.demo_seed import (
     AUDITOR_EMAIL,
     DEMO_TENANT,
@@ -270,3 +271,26 @@ def openapi(
     else:
         output.write_text(document + "\n", encoding="utf-8")
         typer.echo(f"Wrote {output}")
+
+
+@app.command(
+    "c2pa-test-certificate",
+    help="Create a test certificate chain for C2PA content credentials. Not trusted by viewers.",
+)
+def c2pa_test_certificate(
+    organisation: Annotated[str, typer.Option("--organisation", "-o")],
+    directory: Annotated[Path, typer.Option("--directory", "-d")] = Path("."),
+) -> None:
+    chain, key = make_test_certificate(organisation)
+    directory.mkdir(parents=True, exist_ok=True)
+    cert_path, key_path = directory / "c2pa-chain.pem", directory / "c2pa-key.pem"
+    cert_path.write_bytes(chain)
+    key_path.write_bytes(key)
+    key_path.chmod(0o600)
+    typer.echo(f"Wrote {cert_path} and {key_path}")
+    typer.echo(f"C2PA_SIGNING_CERT={cert_path.resolve()}")
+    typer.echo(f"C2PA_SIGNING_KEY={key_path.resolve()}")
+    typer.echo(
+        "Use this only for testing: viewers will report the signer as untrusted. For production, "
+        "use a certificate from a certification authority on the C2PA trust list."
+    )

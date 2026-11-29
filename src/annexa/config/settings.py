@@ -83,6 +83,10 @@ class Settings(BaseSettings):
     demo_login_email: str | None = None
     mcp_scan_root: Path | None = None
     rulepack_path: Path = Path(__file__).resolve().parents[3] / "rulepacks" / "ai_act_2026.yaml"
+    c2pa_signing_cert: str | None = None
+    c2pa_signing_key: SecretStr | None = None
+    c2pa_signing_alg: str = "es256"
+    c2pa_tsa_url: str | None = None
     catalog_path: Path = Path(__file__).resolve().parents[3] / "catalog" / "ai_tools.yaml"
 
     trusted_hosts: list[str] = ["*"]

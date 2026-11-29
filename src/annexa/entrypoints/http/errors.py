@@ -16,6 +16,7 @@ from annexa.shared.domain.exceptions import (
     PermissionDeniedError,
     RateLimitedError,
     ServiceMisconfiguredError,
+    UnsupportedMediaTypeError,
 )
 
 logger = structlog.get_logger()
@@ -27,6 +28,7 @@ STATUS_BY_ERROR: tuple[tuple[type[DomainError], int], ...] = (
     (AuthenticationError, 401),
     (PermissionDeniedError, 403),
     (PayloadTooLargeError, 413),
+    (UnsupportedMediaTypeError, 415),
     (RateLimitedError, 429),
     (ServiceMisconfiguredError, 503),
 )

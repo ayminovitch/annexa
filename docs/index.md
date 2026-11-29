@@ -28,7 +28,7 @@ Any organisation that builds or uses AI systems and has customers, users or staf
 | **AI you buy** | A catalogue of common AI tools to add in one click, and a questionnaire suppliers answer through a link, with the questions each risk tier needs and yearly reviews. |
 | **AI literacy** | Article 4 training by group, with starter modules, personal links people confirm without an account, renewals and a record of every completion. |
 | **Trust page** | A public page that shows customers which AI systems you use and how you govern them, and draft answers to the AI questions in customers' due-diligence questionnaires. |
-| **Article 50 transparency** | A questionnaire per system, ready-to-use disclosure wording in four languages, a chatbot disclosure checker and an inspector for AI markings in generated files. |
+| **Article 50 transparency** | A questionnaire per system, ready-to-use disclosure wording in four languages, a chatbot disclosure checker, an inspector for AI markings in generated files, a tool that adds IPTC and signed C2PA markings, and an `<ai-disclosure>` web component for your product. |
 | **Documents** | Drafts of the Annex IV technical documentation, the Article 27 FRIA, the Article 50 notice and the Annex VIII registration data, in Word, PDF or Markdown. |
 | **Evidence ledger** | A hash-chained, append-only record of runtime decisions, signed every hour with Ed25519. |
 | **Post-market monitoring** | Evidence from OpenTelemetry traces, weekly reports, and alerts when overrides rise, outcomes shift, responses slow, evidence stops or one group fares worse than another. |

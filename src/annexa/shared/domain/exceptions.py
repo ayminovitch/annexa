@@ -41,6 +41,11 @@ class PayloadTooLargeError(DomainError):
     title = "Payload too large"
 
 
+class UnsupportedMediaTypeError(DomainError):
+    code = "UNSUPPORTED_MEDIA_TYPE"
+    title = "Unsupported media type"
+
+
 class ServiceMisconfiguredError(DomainError):
     code = "SERVICE_MISCONFIGURED"
     title = "Service misconfigured"

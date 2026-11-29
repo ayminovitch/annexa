@@ -108,7 +108,9 @@ curl -X POST https://annexa.example.com/transparency/inspect-media \
   -H "Authorization: Bearer $TOKEN" -F "file=@output.png"
 ```
 
-The first fails when your chatbot's opening message doesn't clearly say it's an AI. The second reports whether a generated file carries C2PA content credentials or an IPTC AI source type. See the [Article 50 guide](article-50.md).
+The first fails when your chatbot's opening message doesn't clearly say it's an AI. The second reports whether a generated file carries C2PA content credentials or an IPTC AI source type.
+
+To mark files as your system produces them, post each one to `/transparency/mark-media` and serve the copy it returns. For chat widgets, load `/static/ai-disclosure.js` and drop in `<ai-disclosure variant="first-message" system="Ava" org="Acme">`. Both are covered in the [Article 50 guide](article-50.md#mark-a-generated-file).
 
 ## Use Annexa from an AI assistant
 

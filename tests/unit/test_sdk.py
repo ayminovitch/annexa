@@ -71,3 +71,26 @@ async def test_client_records_decision_with_idempotency_and_retries() -> None:
     assert len(calls) == 2
     assert {c.headers["Idempotency-Key"] for c in calls} == {"key-123456"}
     assert calls[0].headers["Authorization"] == "Bearer ank_x_y"
+
+
+async def test_client_marks_media() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(
+            200,
+            content=b"marked-bytes",
+            headers={"content-type": "image/png", "x-annexa-marking": "iptc,c2pa"},
+        )
+
+    async with AnnexaClient(
+        "https://annexa.test", "ank_x_y", transport=httpx.MockTransport(handler)
+    ) as client:
+        marked = await client.mark_media(b"png", filename="a.png", edited=True, system_id="s1")
+    assert marked.content == b"marked-bytes"
+    assert marked.content_type == "image/png"
+    assert marked.methods == ("iptc", "c2pa")
+    body = seen[0].content
+    assert seen[0].url.path == "/transparency/mark-media"
+    assert b"compositeWithTrainedAlgorithmicMedia" in body and b"s1" in body

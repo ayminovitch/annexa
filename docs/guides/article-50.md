@@ -71,6 +71,80 @@ Files up to 25 MB are checked in memory and not stored. Invisible watermarks can
 
 Many pipelines strip metadata when they resize or recompress images. Inspect files at the point users receive them, not only straight from the model.
 
+## Mark a generated file
+
+Article 50(2) asks providers to mark generated images, audio and video in a machine-readable way. Upload a file under **Mark a generated file**, say whether it was made entirely by AI or is a real photo or recording edited with AI, and download the marked copy.
+
+Annexa writes two kinds of marking:
+
+| Marking | Formats | Needs |
+| --- | --- | --- |
+| IPTC digital source type in XMP metadata | JPEG, PNG | Nothing; always on |
+| Signed C2PA content credentials | JPEG, PNG, WebP, MP4, WAV, MP3 and more | A signing certificate |
+
+The pixels are not touched. The file is processed in memory and not stored. The response carries an `X-Annexa-Marking` header listing what was added, for example `iptc,c2pa`.
+
+### Turn on C2PA signing
+
+C2PA credentials are signed with an X.509 certificate. Set `C2PA_SIGNING_CERT` to the certificate chain and `C2PA_SIGNING_KEY` to its private key, either as PEM text or as file paths. See [Configuration](../reference/configuration.md#content-credentials).
+
+To try it out, create a self-issued pair:
+
+```bash
+annexa-admin c2pa-test-certificate --organisation "Acme" --directory ./secrets
+```
+
+Files signed with a self-issued certificate pass integrity checks, but verifiers such as [Content Credentials](https://contentcredentials.org/verify) show the signer as untrusted. For production, buy a certificate from a certificate authority on the C2PA trust list.
+
+### Mark files from your pipeline
+
+Mark each file as it is produced, after any resizing or compression, so the marking survives to the user:
+
+```bash
+curl -X POST https://annexa.example.com/transparency/mark-media \
+  -H "Authorization: Bearer $ANNEXA_API_KEY" \
+  -F file=@output.png -F source=trainedAlgorithmicMedia -F system_id=$SYSTEM_ID \
+  -o output-marked.png
+```
+
+Use `source=compositeWithTrainedAlgorithmicMedia` for real media edited with AI. The key needs the `evidence:write` permission. With the Python SDK:
+
+```python
+marked = await annexa.mark_media(image_bytes, filename="output.png", system_id=system_id)
+```
+
+Formats Annexa can't mark return `415` with an explanation.
+
+## Show the notice in your product
+
+`<ai-disclosure>` is a small web component that renders the same wording as **Ready-to-use wording**, in English, French, German or Spanish. It has no dependencies and works in any framework.
+
+```html
+<script src="https://annexa.example.com/static/ai-disclosure.js" defer></script>
+
+<ai-disclosure variant="label"></ai-disclosure>
+<ai-disclosure variant="first-message" system="Ava" org="Acme Bank" lang="fr"></ai-disclosure>
+<ai-disclosure variant="banner" org="Acme Bank"></ai-disclosure>
+<ai-disclosure variant="content" media="video"></ai-disclosure>
+```
+
+| Variant | Use it for | Duty |
+| --- | --- | --- |
+| `first-message` | The assistant's opening message in a chat | Article 50(1) |
+| `label` | A small badge next to the assistant's name | Article 50(1) |
+| `banner` | A visible label beside generated content | Article 50(2) |
+| `content` | A label on or next to a deepfake; set `media` to `image`, `audio` or `video` | Article 50(4) |
+| `article` | A note on AI-generated text published to inform the public | Article 50(4) |
+
+Without `lang`, the component follows the page's `<html lang>` and falls back to English. Style it with CSS custom properties such as `--ai-disclosure-background`, `--ai-disclosure-color`, `--ai-disclosure-accent` and `--ai-disclosure-radius`, or with the `box` and `text` parts. Text is always inserted as text, never as markup.
+
+To build the wording yourself, for example in a server-rendered chat or a voice bot, install the package and call `disclosureText`:
+
+```js
+const { disclosureText } = require("@annexa/ai-disclosure");
+disclosureText({ variant: "first-message", system: "Ava", org: "Acme Bank", lang: "de" });
+```
+
 ## Through the API
 
 ```bash

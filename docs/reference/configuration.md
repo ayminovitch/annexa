@@ -62,6 +62,17 @@ In production (`ENVIRONMENT=production`), Annexa refuses to start without `JWT_S
 | `MAX_WEBHOOK_BYTES` | Largest AI-BOM accepted from CI. Default 1 MB. |
 | `RATE_LIMIT_LOGIN_PER_MINUTE` | Sign-in attempts per address per minute. Default 10. |
 
+## Content credentials
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `C2PA_SIGNING_CERT` | unset | Certificate chain for C2PA content credentials, as PEM text or a file path. The signing certificate comes first. |
+| `C2PA_SIGNING_KEY` | unset | Private key for the certificate, as PEM text or a file path. |
+| `C2PA_SIGNING_ALG` | `es256` | Signing algorithm: `es256`, `es384`, `es512`, `ps256`, `ps384`, `ps512` or `ed25519`. |
+| `C2PA_TSA_URL` | unset | Time-stamping authority, so signatures stay valid after the certificate expires. |
+
+Without a certificate, [Mark a generated file](../guides/article-50.md#mark-a-generated-file) still adds IPTC metadata to JPEG and PNG images.
+
 ## Observability
 
 | Variable | Purpose |

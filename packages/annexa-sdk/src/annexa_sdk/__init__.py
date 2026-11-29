@@ -1,4 +1,4 @@
-from annexa_sdk.client import AnnexaClient, RecordedEvidence
+from annexa_sdk.client import AnnexaClient, MarkedFile, RecordedEvidence
 from annexa_sdk.redaction import (
     CreditCardRedactor,
     EmailRedactor,
@@ -15,6 +15,7 @@ __all__ = [
     "EmailRedactor",
     "IbanRedactor",
     "LLMCall",
+    "MarkedFile",
     "PIIPipeline",
     "PhoneRedactor",
     "RecordedEvidence",

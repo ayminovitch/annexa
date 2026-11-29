@@ -35,7 +35,7 @@ class MediaInspection:
     note: str
 
 
-def _format(data: bytes) -> str:
+def detect_format(data: bytes) -> str:
     if len(data) > 12 and data[4:8] == b"ftyp":
         return "iso-media"
     for signature, name in _SIGNATURES:
@@ -59,7 +59,7 @@ def inspect_media(data: bytes) -> MediaInspection:
             "detected here; check them with your watermark vendor's detector."
         )
     return MediaInspection(
-        format=_format(data),
+        format=detect_format(data),
         size=len(data),
         c2pa_manifest=c2pa,
         ai_source_type=source_type,

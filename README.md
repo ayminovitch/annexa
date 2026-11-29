@@ -66,7 +66,7 @@ flowchart LR
 | **AI literacy** | Article 4 training: three starter modules, custom modules with groups and renewal periods, people imported from a spreadsheet, personal links where each person reads and confirms their modules without an account, completions recorded from other systems, coverage by module, and a CSV of every completion. |
 | **Post-market monitoring** | OTLP/HTTP JSON ingestion at `/otlp/v1/traces` turns `gen_ai.*` spans into ledger entries without code changes, keeping only metadata and redacting personal data. Each system gets a 12-week report and alerts when overrides rise, outcomes shift, latency grows, evidence stops, or a group's favourable-outcome rate falls below four-fifths of the best. A daily job sends `monitoring.alert` when alerts change. |
 | **Trust page** | An opt-in public page per organisation lists the AI systems it chooses, with a public summary, risk tier, supplier and Article 50 status, plus how classifications are governed. Never shows descriptions, evidence or gaps. A drafting tool answers the AI questions in customer due-diligence questionnaires from the register, marks what needs human input, optionally polishes the wording with the configured model, and exports to Word or CSV. |
-| **Article 50 transparency** | A per-system questionnaire maps answers to each Article 50 duty (chatbot disclosure, machine-readable marking, emotion recognition, deepfakes, public-interest text, accessibility) and marks it covered, missing, exempt or not applicable. Generates disclosure wording in English, French, German and Spanish, checks a chatbot's opening message for a clear AI disclosure, and inspects generated files for C2PA content credentials and IPTC AI source types. |
+| **Article 50 transparency** | A per-system questionnaire maps answers to each Article 50 duty (chatbot disclosure, machine-readable marking, emotion recognition, deepfakes, public-interest text, accessibility) and marks it covered, missing, exempt or not applicable. Generates disclosure wording in English, French, German and Spanish, checks a chatbot's opening message for a clear AI disclosure, and inspects generated files for C2PA content credentials and IPTC AI source types. Marks generated files with an IPTC AI source type and, given a certificate, signed C2PA content credentials, and ships an `<ai-disclosure>` web component that drops the notice into a chat widget or beside generated media. |
 | **Ask the Act** | Ingests the Act from EUR-Lex into pgvector (HNSW) and streams answers that cite the articles they come from. |
 
 ### Evidence and discovery
@@ -77,7 +77,7 @@ flowchart LR
 | **Signed checkpoints** | Every hour the worker signs each chain head and Merkle root with Ed25519. The public key is at `/.well-known/annexa-ledger-key`, so an auditor can check a checkpoint without trusting the database. Retention purges old entries only behind a signed checkpoint, and verification resumes from it. |
 | **AI discovery** | `annexa-scan` reads Python, JavaScript, TypeScript and Jupyter notebooks without running them. It recognises 59 Python and 37 npm AI packages plus model identifiers like `gpt-4.1-mini` or `meta-llama/Llama-3.1-8B-Instruct`, reads versions from lockfiles and writes a CycloneDX 1.6 AI-BOM. |
 | **Drift detection** | A GitHub Action posts the signed AI-BOM. Pull requests get an impact comment; merges update the baseline and send approved linked systems back to review. |
-| **SDK** | `annexa-sdk` redacts e-mail addresses, IBANs, card and phone numbers, emits OpenTelemetry `gen_ai.*` spans and records decisions with safe retries. |
+| **SDK** | `annexa-sdk` redacts e-mail addresses, IBANs, card and phone numbers, emits OpenTelemetry `gen_ai.*` spans, records decisions with safe retries and marks generated files. |
 
 ### Platform
 
@@ -185,8 +185,9 @@ src/annexa/
   evals/           classification evaluation
   entrypoints/     API, console, CLI, MCP server, worker, telemetry
 packages/
-  annexa-scanner/  standalone scanner CLI and GitHub Action
-  annexa-sdk/      tracing, redaction and evidence client
+  annexa-scanner/     standalone scanner CLI and GitHub Action
+  annexa-sdk/         tracing, redaction and evidence client
+  annexa-disclosure/  <ai-disclosure> web component for Article 50 notices
 deploy/            Dockerfile, Terraform for AWS, Prometheus rules
 rulepacks/         versioned obligation packs
 migrations/        Alembic migrations, including row-level security

@@ -25,6 +25,13 @@ def _redact_payload(value: Any, pipeline: PIIPipeline) -> Any:
     return value
 
 
+@dataclass(frozen=True)
+class MarkedFile:
+    content: bytes
+    content_type: str
+    methods: tuple[str, ...]
+
+
 class AnnexaClient:
     def __init__(
         self,
@@ -101,3 +108,32 @@ class AnnexaClient:
             )
         assert last_error is not None
         raise last_error
+
+    async def mark_media(
+        self,
+        content: bytes,
+        *,
+        filename: str = "generated",
+        edited: bool = False,
+        system_id: str | None = None,
+    ) -> MarkedFile:
+        data = {
+            "source": "compositeWithTrainedAlgorithmicMedia"
+            if edited
+            else "trainedAlgorithmicMedia"
+        }
+        if system_id is not None:
+            data["system_id"] = system_id
+        response = await self._client.post(
+            "/transparency/mark-media",
+            data=data,
+            files={"file": (filename, content, "application/octet-stream")},
+            timeout=60.0,
+        )
+        response.raise_for_status()
+        methods = response.headers.get("x-annexa-marking", "")
+        return MarkedFile(
+            content=response.content,
+            content_type=response.headers.get("content-type", "application/octet-stream"),
+            methods=tuple(m for m in methods.split(",") if m),
+        )
