@@ -224,13 +224,14 @@ class ConsoleRenderer:
                 continue
             hrefs = {href} | {c[1] for c in children}
             current = active in hrefs
-            nav.append({"label": label, "href": href, "active": current})
-            if current and children:
-                subnav = [
-                    {"label": c[0], "href": c[1], "active": c[1] == active}
-                    for c in children
-                    if allowed(c[2])
-                ]
+            kids = [
+                {"label": c[0], "href": c[1], "active": c[1] == active}
+                for c in children
+                if allowed(c[2])
+            ]
+            nav.append({"label": label, "href": href, "active": current, "children": kids})
+            if current and kids:
+                subnav = kids
         response = self._templates.TemplateResponse(
             request,
             name,

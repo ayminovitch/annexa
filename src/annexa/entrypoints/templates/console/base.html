@@ -13,7 +13,51 @@
 </head>
 <body class="{% block body_class %}{% endblock %}">
 <a class="skip" href="#main">Skip to content</a>
+{% if nav %}
+<div class="shell">
+  <aside class="rail">
+    <div class="rail-top">
+      <p class="rail-mark"><a href="/console">Annexa</a></p>
+      <nav class="rail-nav" aria-label="Console">
+        <ul>
+          {% for item in nav %}
+          <li{% if item.active %} class="open"{% endif %}>
+            <a href="{{ item.href }}"{% if item.active %} aria-current="{{ 'true' if item.children else 'page' }}"{% endif %}>{{ item.label }}</a>
+            {% if item.children %}
+            <ul>
+              {% for c in item.children %}
+              <li><a href="{{ c.href }}"{% if c.active %} aria-current="page"{% endif %}>{{ c.label }}</a></li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      </nav>
+    </div>
+    {% if principal %}
+    <div class="rail-session">
+      <span class="who">{{ principal.role.value.replace("_", " ")|capitalize }}</span>
+      <form method="post" action="/console/logout">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="link-button" type="submit">Sign out</button>
+      </form>
+    </div>
+    {% endif %}
+  </aside>
+{% endif %}
 <div class="page">
+  {% if nav %}
+  {% if subnav %}
+  <nav class="subtabs" aria-label="Section">
+    <ul>
+      {% for item in subnav %}
+      <li><a href="{{ item.href }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a></li>
+      {% endfor %}
+    </ul>
+  </nav>
+  {% endif %}
+  {% else %}
   {% block header %}
   <header class="masthead">
     <p class="wordmark"><a href="/console">Annexa</a><span>{% block section %}Register of AI systems{% endblock %}</span></p>
@@ -27,25 +71,8 @@
     </div>
     {% endif %}
   </header>
-  {% if nav %}
-  <nav class="tabs" aria-label="Console">
-    <ul>
-      {% for item in nav %}
-      <li><a href="{{ item.href }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a></li>
-      {% endfor %}
-    </ul>
-  </nav>
-  {% if subnav %}
-  <nav class="subtabs" aria-label="Section">
-    <ul>
-      {% for item in subnav %}
-      <li><a href="{{ item.href }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a></li>
-      {% endfor %}
-    </ul>
-  </nav>
-  {% endif %}
-  {% endif %}
   {% endblock %}
+  {% endif %}
   {% if flash %}
   <p class="flash flash-{{ flash.kind }}" role="{{ 'alert' if flash.kind == 'error' else 'status' }}">{{ flash.text }}</p>
   {% endif %}
@@ -53,5 +80,8 @@
   {% block content %}{% endblock %}
   </main>
 </div>
+{% if nav %}
+</div>
+{% endif %}
 </body>
 </html>

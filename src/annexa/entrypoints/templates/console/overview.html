@@ -1,6 +1,7 @@
 {% extends "console/base.html" %}
 {% block title %}Register{% endblock %}
 {% block content %}
+<div class="board">
 <section class="hero" aria-labelledby="hero-title">
   {% if not systems and not state_filter %}
   <h1 id="hero-title">Start your register.</h1>
@@ -21,9 +22,11 @@
   {% endif %}
 </section>
 
-{% if onboarding %}{% include "partials/onboarding.html" %}{% endif %}
 
 {% include "partials/ruler.html" %}
+</div>
+
+{% if onboarding %}{% include "partials/onboarding.html" %}{% endif %}
 
 <section aria-labelledby="register-title">
   <div class="section-head">

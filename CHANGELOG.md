@@ -32,8 +32,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
-- The whole console shares Home's look: a soft grey background with white rounded panels, status pills in the register, toasts for confirmations and errors, larger form controls, a section bar that stays at the top of long system pages, and a sign-in page that counts down to the next AI Act date.
-- The console's menu is now Home, Systems (register, reviews, incidents), People (AI literacy, suppliers), Reports (frameworks, trust page, regulation watch, audit log), Ask the Act and Settings, with section tabs. The register moved from `/console` to `/console/systems`.
+- A new console design: a dark blue sidebar with every section and its pages replaces the top tabs, colours follow the EU flag (deep blue for actions, gold for highlights), the register's next deadline and timeline sit in a dark panel like Home's road card, and every page uses the same white panels, status pills, toasts and larger form controls. Long system pages get a section bar that stays at the top, and the sign-in page counts down to the next AI Act date.
+- The console's menu is now Home, Systems (register, reviews, incidents), People (AI literacy, suppliers), Reports (frameworks, trust page, regulation watch, audit log), Ask the Act and Settings, in the sidebar. The register moved from `/console` to `/console/systems`.
 - Recent regulation changes show as cards on Home instead of a notice on the register.
 - The **Check a pack** page now shows the console menu.
 - The register's heading says there are no deadlines yet, instead of none upcoming, until a classification is approved.
@@ -52,7 +52,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
-- The console's menu is now Home, Systems (register, reviews, incidents), People (AI literacy, suppliers), Reports (frameworks, trust page, regulation watch, audit log), Ask the Act and Settings, with section tabs. The register moved from `/console` to `/console/systems`.
+- The console's menu is now Home, Systems (register, reviews, incidents), People (AI literacy, suppliers), Reports (frameworks, trust page, regulation watch, audit log), Ask the Act and Settings, in the sidebar. The register moved from `/console` to `/console/systems`.
 - Recent regulation changes show as cards on Home instead of a notice on the register.
 - Published the LLM screening results: 57/60 on the regression set and 19/20 on the held-out set with `google/gemini-2.5-flash`.
 
@@ -80,7 +80,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
-- The console's menu is now Home, Systems (register, reviews, incidents), People (AI literacy, suppliers), Reports (frameworks, trust page, regulation watch, audit log), Ask the Act and Settings, with section tabs. The register moved from `/console` to `/console/systems`.
+- The console's menu is now Home, Systems (register, reviews, incidents), People (AI literacy, suppliers), Reports (frameworks, trust page, regulation watch, audit log), Ask the Act and Settings, in the sidebar. The register moved from `/console` to `/console/systems`.
 - Recent regulation changes show as cards on Home instead of a notice on the register.
 - `POST /auth/token` returns a refresh token, or an MFA challenge when two-step sign-in is on.
 - Access tokens are re-validated against the user on every request, so deactivation and erasure take effect immediately.

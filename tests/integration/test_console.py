@@ -266,7 +266,7 @@ async def test_public_demo_signs_visitors_in_as_the_auditor(
     entered = await client.post("/console/demo", data={"csrf": token})
     assert entered.status_code == 303
     overview = (await client.get("/console/systems", headers=HTML)).text
-    assert "Candidate Screener" in overview and 'class="who">auditor' in overview
+    assert "Candidate Screener" in overview and 'class="who">Auditor' in overview
     assert "Getting started" not in overview
     assert "Add a system" not in overview
     chatbot = next(
