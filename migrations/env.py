@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 import annexa.assessment.infrastructure.orm
 import annexa.compliance.infrastructure.orm
 import annexa.compliance.infrastructure.suppliers_orm
+import annexa.compliance.infrastructure.trust_orm
 import annexa.drift.infrastructure.github
 import annexa.evidence.infrastructure.orm
 import annexa.identity.infrastructure.orm

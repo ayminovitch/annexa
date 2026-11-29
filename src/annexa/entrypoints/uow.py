@@ -11,6 +11,7 @@ from annexa.compliance.infrastructure.suppliers_orm import (
     SqlAlchemyQuestionnaireRepository,
     SqlAlchemySupplierRepository,
 )
+from annexa.compliance.infrastructure.trust_orm import SqlAlchemyTrustRepository
 from annexa.drift.infrastructure.github import (
     SqlAlchemyBaselineStore,
     SqlAlchemyDeliveryLog,
@@ -73,6 +74,7 @@ class AppUnitOfWork(SqlAlchemyUnitOfWork):
         self.transparency = SqlAlchemyTransparencyRepository(s, t)
         self.suppliers = SqlAlchemySupplierRepository(s, t)
         self.questionnaires = SqlAlchemyQuestionnaireRepository(s, t)
+        self.trust = SqlAlchemyTrustRepository(s, t)
 
     async def __aenter__(self) -> Self:
         await super().__aenter__()

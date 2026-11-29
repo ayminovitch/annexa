@@ -1,0 +1,98 @@
+{% extends "console/base.html" %}
+{% block title %}Trust{% endblock %}
+{% block section %}Trust and customer questions{% endblock %}
+{% block content %}
+{% set page = trust.page %}
+<section class="hero compact" aria-labelledby="trust-title">
+  <h1 id="trust-title">Show customers how you handle AI</h1>
+  <p>Publish a page about your AI systems and how you govern them, and draft answers to the AI questionnaires customers send you. Both are built from your register, so they stay in step with it.</p>
+</section>
+
+<section class="sheet" aria-labelledby="tp-title">
+  <div class="section-head">
+    <h2 id="tp-title">Public trust page</h2>
+    {% if page.enabled and page.slug %}<a href="{{ trust_base }}{{ page.slug }}" target="_blank" rel="noopener">Open the page</a>{% endif %}
+  </div>
+  {% if page.enabled and page.slug %}
+  <p class="ledger-verdict ok" role="status">Published at <code>{{ trust_base }}{{ page.slug }}</code> with {{ page.systems|length }} {{ "system" if page.systems|length == 1 else "systems" }}.</p>
+  {% else %}
+  <p class="empty">Not published. Only what you choose below appears on the page: never descriptions, evidence or gaps.</p>
+  {% endif %}
+
+  {% if can("systems:approve") %}
+  <form method="post" action="/console/trust" class="answers">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="version" value="{{ page.version }}">
+    <fieldset>
+      <legend>The page</legend>
+      <label class="check"><input type="checkbox" name="enabled"{% if page.enabled %} checked{% endif %}> Publish the trust page</label>
+      <label for="slug">Address</label>
+      <div class="prefixed"><span>{{ trust_base }}</span><input id="slug" name="slug" required maxlength="48" pattern="[a-z0-9][a-z0-9-]{1,46}[a-z0-9]" spellcheck="false" value="{{ page.slug or suggested_slug }}"></div>
+      <label for="headline">Headline <span class="optional">optional</span></label>
+      <input id="headline" name="headline" maxlength="200" value="{{ page.headline }}" placeholder="How {{ trust.organisation }} uses AI">
+      <label for="intro">Introduction <span class="optional">optional</span></label>
+      <textarea id="intro" name="intro" rows="3" maxlength="2000">{{ page.intro }}</textarea>
+      <label for="contact_email">Contact for questions <span class="optional">optional</span></label>
+      <input id="contact_email" name="contact_email" type="email" maxlength="254" value="{{ page.contact_email or '' }}">
+    </fieldset>
+    <fieldset>
+      <legend>Systems to show</legend>
+      <p class="hint">Each listed system shows its name, risk tier, who provides it and whether people are told they are dealing with AI. Add a short public summary in your own words.</p>
+      {% for c in trust.candidates %}
+      <div class="publish-row">
+        <label class="check"><input type="checkbox" name="publish" value="{{ c.system.id }}"{% if c.published %} checked{% endif %}{% if not c.publishable %} disabled{% endif %}> {{ c.system.name }}</label>
+        {% if c.publishable %}
+        <label class="visually-hidden" for="summary-{{ c.system.id }}">Public summary of {{ c.system.name }}</label>
+        <textarea id="summary-{{ c.system.id }}" name="summary-{{ c.system.id }}" rows="2" maxlength="600" placeholder="What it does for customers, in a sentence or two">{{ c.summary }}</textarea>
+        {% else %}
+        <p class="hint">Approve its classification before publishing it.</p>
+        {% endif %}
+      </div>
+      {% else %}
+      <p class="empty">Add systems to the register first.</p>
+      {% endfor %}
+    </fieldset>
+    <div class="actions"><button type="submit">Save trust page</button></div>
+  </form>
+  {% else %}
+  <p class="hint">A compliance officer or owner decides what is published.</p>
+  {% endif %}
+</section>
+
+<section class="sheet" aria-labelledby="dd-title">
+  <h2 id="dd-title">Answer a customer questionnaire</h2>
+  <p>Paste the AI questions from a customer's security or procurement questionnaire, one per line. Annexa drafts an answer to each from your register and marks what you need to fill in.</p>
+  <form method="post" action="/console/trust/answers" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="questions">Questions</label>
+    <textarea id="questions" name="questions" rows="6" required placeholder="Do you maintain an inventory of AI systems?&#10;How do you classify AI systems under the EU AI Act?&#10;Is customer data used to train your models?">{{ questions or "" }}</textarea>
+    {% if draft_error %}<p class="field-error" role="alert">{{ draft_error }}</p>{% endif %}
+    <button type="submit">Draft answers</button>
+  </form>
+
+  {% if drafts %}
+  {% set pending = drafts.answers|selectattr("needs_input")|list|length %}
+  <div class="drafts" aria-labelledby="drafts-title">
+    <h3 id="drafts-title">Draft answers</h3>
+    <p class="hint">{{ "Written by your language model from" if drafts.mode == "llm" else "Built from" }} the facts in your register. {% if pending %}{{ pending }} {{ "answer needs" if pending == 1 else "answers need" }} details marked [Add details].{% endif %} Read every answer before you send it.</p>
+    <ol class="draft-list">
+      {% for a in drafts.answers %}
+      <li class="{{ 'needs-input' if a.needs_input }}">
+        <p class="draft-q">{{ a.question }} <span class="optional">{{ topic_labels.get(a.topic, a.topic) }}</span></p>
+        <p class="draft-a">{{ a.answer }}</p>
+        <button type="button" class="link-button" data-copy="{{ a.answer }}">Copy</button>
+      </li>
+      {% endfor %}
+    </ol>
+    <form method="post" action="/console/trust/answers/download" class="download-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% for a in drafts.answers %}
+      <input type="hidden" name="q" value="{{ a.question }}"><input type="hidden" name="a" value="{{ a.answer }}">{% if a.needs_input %}<input type="hidden" name="n" value="{{ loop.index0 }}">{% endif %}
+      {% endfor %}
+      <button type="submit" name="format" value="docx">Download as Word</button>
+      <button type="submit" name="format" value="csv" class="secondary">Download as CSV</button>
+    </form>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

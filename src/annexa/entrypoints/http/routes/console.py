@@ -1,4 +1,5 @@
 import base64
+import csv
 import io
 import json
 import uuid
@@ -10,6 +11,7 @@ import segno
 from fastapi import APIRouter, File, Form, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
 
 from annexa.assessment.domain.entities import AssessmentStatus
 from annexa.compliance.application.suppliers import SupplierDetails
@@ -19,6 +21,8 @@ from annexa.compliance.application.transparency import (
     TransparencyAnswers,
     TransparencyView,
 )
+from annexa.compliance.application.trust import TrustPageInput
+from annexa.compliance.domain.due_diligence import TOPIC_LABELS
 from annexa.compliance.domain.incidents import IncidentSeverity, IncidentStatus
 from annexa.compliance.domain.media import inspect_media
 from annexa.compliance.domain.notices import Notice, NoticeLanguage
@@ -28,6 +32,8 @@ from annexa.compliance.domain.transparency import (
     MarkingMethod,
     check_disclosure,
 )
+from annexa.compliance.domain.trust import suggest_slug
+from annexa.documents.infrastructure.exporters import answers_to_docx
 from annexa.entrypoints import dashboard_view
 from annexa.entrypoints import onboarding as onboarding_flow
 from annexa.entrypoints.dashboard_view import RegisterEntry
@@ -454,6 +460,122 @@ async def revoke_supplier_questionnaire(
     except DomainError as exc:
         return done(container, target, exc.detail, "error")
     return done(container, target, "Questionnaire link withdrawn.")
+
+
+async def _trust_context(
+    container: Container, principal: Principal, **extra: Any
+) -> dict[str, Any]:
+    settings = await container.trust.settings(principal)
+    base = container.settings.public_url.rstrip("/")
+    return {
+        "trust": settings,
+        "trust_base": f"{base}/trust/",
+        "suggested_slug": suggest_slug(settings.organisation),
+        "topic_labels": TOPIC_LABELS,
+        **extra,
+    }
+
+
+@router.get("/trust", response_class=HTMLResponse)
+async def trust_page(
+    request: Request, principal: ConsolePrincipal, container: ContainerDep
+) -> Response:
+    return render.page(
+        request,
+        container,
+        "console/trust.html",
+        await _trust_context(container, principal),
+        principal=principal,
+        active="/console/trust",
+    )
+
+
+@router.post("/trust", dependencies=[Csrf])
+async def save_trust_page(
+    request: Request, principal: ConsolePrincipal, container: ContainerDep
+) -> Response:
+    form = await request.form()
+    published = {str(v) for v in form.getlist("publish")}
+    systems = {system_id: str(form.get(f"summary-{system_id}") or "") for system_id in published}
+    try:
+        await container.trust.update(
+            principal,
+            TrustPageInput(
+                enabled=form.get("enabled") == "on",
+                slug=str(form.get("slug") or ""),
+                headline=str(form.get("headline") or ""),
+                intro=str(form.get("intro") or ""),
+                contact_email=str(form.get("contact_email") or "") or None,
+                systems=systems,
+            ),
+            expected_version=int(str(form.get("version") or "0")),
+        )
+    except (DomainError, ValueError) as exc:
+        detail = exc.detail if isinstance(exc, DomainError) else "Reload the page and try again."
+        return done(container, "/console/trust", detail, "error")
+    return done(container, "/console/trust", "Trust page saved.")
+
+
+@router.post("/trust/answers", dependencies=[Csrf], response_class=HTMLResponse)
+async def draft_trust_answers(
+    request: Request,
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    questions: Annotated[str, Form(max_length=70000)],
+) -> Response:
+    await enforce_rate_limit(
+        container, f"llm:{principal.tenant_id}", container.settings.rate_limit_llm_per_minute
+    )
+    try:
+        drafts = await container.trust.draft_answers(principal, questions)
+        extra: dict[str, Any] = {"drafts": drafts, "questions": questions}
+    except DomainError as exc:
+        extra = {"draft_error": exc.detail, "questions": questions}
+    return render.page(
+        request,
+        container,
+        "console/trust.html",
+        await _trust_context(container, principal, **extra),
+        principal=principal,
+        active="/console/trust",
+    )
+
+
+@router.post("/trust/answers/download", dependencies=[Csrf])
+async def download_trust_answers(
+    request: Request, principal: ConsolePrincipal, container: ContainerDep
+) -> Response:
+    form = await request.form()
+    questions = [str(v) for v in form.getlist("q")][:60]
+    answers = [str(v) for v in form.getlist("a")][: len(questions)]
+    pending = {str(v) for v in form.getlist("n")}
+    items = [
+        (q[:1000], a[:4000], str(i) in pending)
+        for i, (q, a) in enumerate(zip(questions, answers, strict=False))
+    ]
+    settings = await container.trust.settings(principal)
+    name = settings.organisation or "organisation"
+    if form.get("format") == "csv":
+        buffer = io.StringIO()
+        writer = csv.writer(buffer)
+        writer.writerow(["Question", "Draft answer", "Needs details"])
+        for question, answer, needs in items:
+            writer.writerow([_csv_safe(question), _csv_safe(answer), "yes" if needs else "no"])
+        return Response(
+            buffer.getvalue().encode("utf-8-sig"),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": disposition(f"{slug(name)}-ai-due-diligence.csv")},
+        )
+    data = await run_in_threadpool(answers_to_docx, name, items)
+    return Response(
+        data,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": disposition(f"{slug(name)}-ai-due-diligence.docx")},
+    )
+
+
+def _csv_safe(value: str) -> str:
+    return f"'{value}" if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
 
 
 async def _system_context(

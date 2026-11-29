@@ -9,11 +9,13 @@ from annexa.assessment.domain.ports import UseCaseClassifier
 from annexa.compliance.application.services import ComplianceService
 from annexa.compliance.application.suppliers import SupplierService
 from annexa.compliance.application.transparency import TransparencyService
+from annexa.compliance.application.trust import TrustService
 from annexa.compliance.infrastructure.catalog import load_catalog
 from annexa.config.settings import Settings, get_settings
 from annexa.documents.application.service import DocumentService
 from annexa.drift.application.service import DriftService, WebhookSecrets
 from annexa.drift.infrastructure.github import GitHubPullRequestReporter
+from annexa.entrypoints.dashboard_view import TIER_LABELS
 from annexa.entrypoints.uow import AppUnitOfWork
 from annexa.evidence.application.service import EvidenceLedgerService
 from annexa.identity.application.oidc import OidcService
@@ -207,6 +209,15 @@ class Container:
             self.clock,
             self.catalog,
             self.register.create_system,
+        )
+        self.trust = TrustService(
+            self.scoped,
+            lambda tenant: self.uow(tenant_id=tenant, bypass=tenant is None),
+            self.clock,
+            self.rulepack,
+            self.models.llm if self.models.llm.name != "disabled" else None,
+            four_eyes=self.settings.require_four_eyes_approval,
+            tier_labels={t.value: label for t, label in TIER_LABELS.items()},
         )
         self.documents = DocumentService(self.scoped, self.rulepack, self.clock)
         self.notification_targets = NotificationTargetService(self.scoped, self.clock)

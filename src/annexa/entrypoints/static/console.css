@@ -251,3 +251,35 @@ a.button:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; 
 .supplier-edit summary, .answers-detail summary { cursor: pointer; font-weight: 700; }
 .supplier-edit form { margin-top: 1rem; }
 .supplier-actions { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); }
+
+.trust-head .wordmark { font-size: var(--step-1); }
+.trust-body { padding: 2.25rem 0 3.5rem; }
+.trust-body h1 { font: 700 clamp(2rem, 1.5rem + 2vw, 2.75rem)/1.08 var(--display); letter-spacing: -0.02em; margin: 0 0 1rem; max-width: 22ch; }
+.trust-body h2 { font: 700 var(--step-1)/1.2 var(--display); margin: 2.5rem 0 0.75rem; }
+.trust-body .lede { font-size: var(--step-1); line-height: 1.5; max-width: 60ch; color: var(--ink-soft); }
+.practices { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.5rem; max-width: 62ch; }
+.practices li::marker { color: var(--ink); }
+.trust-systems { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--ink); }
+.trust-systems li { padding: 1.1rem 0; border-bottom: 1px solid var(--rule); }
+.trust-systems h3 { margin: 0; font: 700 var(--step-0)/1.3 var(--display); }
+.trust-systems p { margin: 0.4rem 0 0; max-width: 62ch; }
+.trust-meta { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; color: var(--ink-soft); font-size: var(--step--1); }
+.trust-check { font-size: var(--step--1); }
+.trust-check::before { content: "✓ "; font-weight: 700; color: var(--ink); }
+.trust-foot { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--rule); font-size: var(--step--1); color: var(--ink-soft); }
+.prefixed { display: flex; align-items: stretch; border: 1px solid var(--ink-soft); border-radius: 2px; background: var(--sheet); }
+.prefixed span { padding: 0.6rem 0 0.6rem 0.75rem; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+.prefixed input { border: 0; padding-left: 0.1rem; }
+.prefixed:focus-within { outline: 3px solid var(--signal); border-color: var(--ink); }
+.prefixed input:focus-visible { outline: 0; }
+.publish-row { display: grid; gap: 0.35rem; padding: 0.6rem 0; border-top: 1px solid var(--rule); }
+.publish-row:first-of-type { border-top: 0; }
+.drafts { margin-top: 2rem; }
+.drafts h3 { font: 700 var(--step-1)/1.2 var(--display); margin: 0 0 0.4rem; }
+.draft-list { margin: 1rem 0; padding-left: 1.4rem; display: grid; gap: 0; }
+.draft-list li { padding: 0.9rem 0; border-top: 1px solid var(--rule); }
+.draft-q { margin: 0; font-weight: 700; }
+.draft-a { margin: 0.35rem 0; max-width: 70ch; white-space: pre-line; }
+.needs-input .draft-a { border-left: 4px solid var(--signal); padding-left: 0.75rem; }
+.download-form { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+.sheet .answers { margin-top: 1.25rem; }

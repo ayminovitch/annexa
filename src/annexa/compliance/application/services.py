@@ -16,6 +16,7 @@ from annexa.compliance.application.transparency import (
     TEXT_FIELDS,
     TransparencyRepository,
 )
+from annexa.compliance.application.trust import TrustRepository
 from annexa.compliance.domain.incidents import Incident, IncidentSeverity, IncidentStatus
 from annexa.evidence.application.service import EvidenceRepository
 from annexa.identity.application.ports import TenantRepository, UserRepository
@@ -72,6 +73,9 @@ class ComplianceUnitOfWork(UnitOfWork, Protocol):
 
     @property
     def questionnaires(self) -> QuestionnaireRepository: ...
+
+    @property
+    def trust(self) -> TrustRepository: ...
 
     @property
     def users(self) -> UserRepository: ...
@@ -303,6 +307,21 @@ class ComplianceService:
             tenant = await uow.tenants.get(actor.tenant_id)
             if tenant is not None:
                 yield line("tenant", {"id": str(tenant.id), "name": tenant.name})
+            trust_page = await uow.trust.get()
+            if trust_page is not None:
+                yield line(
+                    "trust_page",
+                    {
+                        "slug": trust_page.slug,
+                        "enabled": trust_page.enabled,
+                        "headline": trust_page.headline,
+                        "intro": trust_page.intro,
+                        "contact_email": trust_page.contact_email,
+                        "systems": trust_page.systems,
+                        "version": trust_page.version,
+                        "updated_at": trust_page.updated_at,
+                    },
+                )
             for user in await uow.users.list_all(10_000, 0):
                 yield line(
                     "user",

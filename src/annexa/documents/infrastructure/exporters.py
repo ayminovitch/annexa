@@ -234,6 +234,32 @@ def registration_to_docx(export: dict[str, Any], system_name: str) -> bytes:
     return _docx_bytes(out)
 
 
+def answers_to_docx(organisation: str, items: Sequence[tuple[str, str, bool]]) -> bytes:
+    title = f"AI due-diligence answers: {organisation}"
+    out = _docx_base(title, f"{organisation} · AI due diligence · draft")
+    out.add_heading(title, level=0)
+    pending = sum(1 for _, _, needs in items if needs)
+    intro = out.add_paragraph()
+    intro.add_run(
+        "Drafted from the organisation's AI register. "
+        + (
+            f"{pending} {'answer needs' if pending == 1 else 'answers need'} details marked "
+            "[Add details] before sending."
+            if pending
+            else "Review every answer before sending."
+        )
+    )
+    for number, (question, answer, needs) in enumerate(items, start=1):
+        out.add_heading(f"{number}. {question}", level=2)
+        run = out.add_paragraph().add_run(answer)
+        if needs:
+            run.font.color.rgb = WARN
+    note = out.add_paragraph().add_run(DISCLAIMER)
+    note.italic = True
+    note.font.color.rgb = QUIET
+    return _docx_bytes(out)
+
+
 _FONTS_READY = False
 
 

@@ -6,7 +6,7 @@ Each member of an organisation has one role. Owners can add and deactivate membe
 | --- | :-: | :-: | :-: | :-: | :-: |
 | `systems:read` Read the register, assessments and obligations | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `systems:write` Add, edit, screen and retire systems; open incidents; answer Article 50 questions; record suppliers and send questionnaires | ✓ | ✓ | ✓ | ✓ | |
-| `systems:approve` Approve or reject classifications; mark incidents reported or closed | ✓ | | ✓ | | |
+| `systems:approve` Approve or reject classifications; mark incidents reported or closed; publish the trust page | ✓ | | ✓ | | |
 | `evidence:read` Read evidence and verify ledgers | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `evidence:write` Record runtime decisions | ✓ | ✓ | | ✓ | |
 | `documents:read` Download document drafts | ✓ | ✓ | ✓ | ✓ | ✓ |

@@ -63,6 +63,10 @@ Each system page offers drafts of:
 
 Download them in Word to edit, PDF to share, or Markdown to keep in a repository. Every draft lists its gaps at the top. Fill them in with the system's owners and have counsel review the result.
 
+## Answer customers
+
+When a customer asks how you use AI, send them your [trust page](trust.md), or paste the AI questions from their questionnaire under **Trust** to draft answers from the register.
+
 ## Ask the Act
 
 If your administrator has connected a language model and loaded the regulation, **Ask the Act** answers questions about the AI Act and cites the articles it used. Check the citations before you rely on an answer.

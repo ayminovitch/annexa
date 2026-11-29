@@ -25,6 +25,7 @@ from annexa.entrypoints.http.routes import (
     suppliers,
     systems,
     transparency,
+    trust,
 )
 from annexa.entrypoints.http.routes.transparency import MEDIA_UPLOAD_PATHS
 from annexa.entrypoints.paths import STATIC_DIR
@@ -80,8 +81,10 @@ def create_app(container_factory: Callable[[], Container] = Container) -> FastAP
         transparency,
         suppliers,
         supplier_portal,
+        trust,
     ):
         app.include_router(module.router)
+    app.include_router(trust.public_router)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
     setup_sentry(settings, component="api")
     setup_tracing(settings, service="annexa-api", app=app)

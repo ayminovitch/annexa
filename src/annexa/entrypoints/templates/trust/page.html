@@ -1,0 +1,55 @@
+{% extends "console/base.html" %}
+{% block title %}{% if page %}AI at {{ page.organisation }}{% else %}Page not found{% endif %}{% endblock %}
+{% block body_class %}gate gate-wide trust{% endblock %}
+{% block head_extra %}{% if page %}<meta name="description" content="How {{ page.organisation }} uses AI and meets the EU AI Act.">{% else %}<meta name="robots" content="noindex">{% endif %}{% endblock %}
+{% block header %}
+<header class="gate-head trust-head">
+  <p class="wordmark">{% if page %}{{ page.organisation }}<span>AI transparency</span>{% else %}Annexa{% endif %}</p>
+</header>
+{% endblock %}
+{% block content %}
+{% if not page %}
+<section class="trust-body" aria-labelledby="tp-title">
+  <h1 id="tp-title">Page not found</h1>
+  <p>This trust page doesn't exist or isn't published.</p>
+</section>
+{% else %}
+<section class="trust-body" aria-labelledby="tp-title">
+  <h1 id="tp-title">{{ page.headline or "How " ~ page.organisation ~ " uses AI" }}</h1>
+  {% if page.intro %}<p class="lede">{{ page.intro }}</p>{% endif %}
+
+  <h2>How we govern AI</h2>
+  <ul class="practices">
+    <li>Every AI system we build or use is recorded in a register and classified under the EU AI Act.</li>
+    <li>A named person approves every classification and records why{% if page.four_eyes %}, and it takes two people: whoever asks for a classification can't approve it{% endif %}.</li>
+    <li>The duties and deadlines that follow are tracked against a versioned reading of the Act, currently {{ page.rulepack_version }}.</li>
+    {% if page.signed_evidence %}<li>Decisions made by our AI systems are recorded in a tamper-evident ledger, signed every hour.</li>{% endif %}
+    <li>Suppliers of AI we buy are asked how their products use AI and what we need to use them responsibly.</li>
+  </ul>
+
+  {% if page.systems %}
+  <h2>AI systems</h2>
+  <ul class="trust-systems">
+    {% for s in page.systems %}
+    <li>
+      <h3>{{ s.name }}</h3>
+      <p class="trust-meta">
+        <span class="tier-cell"><span class="swatch" data-tier="{{ s.tier_key }}" aria-hidden="true"></span>{{ s.tier }}</span>
+        <span>{% if s.supplier %}Provided by {{ s.supplier }}{% elif s.role.value == "provider" %}Built by us{% else %}Used by us{% endif %}</span>
+      </p>
+      {% if s.summary %}<p>{{ s.summary }}</p>{% endif %}
+      {% if s.transparency_covered %}<p class="trust-check">People are told when they are dealing with this system or its output.</p>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if page.contact_email %}
+  <h2>Questions</h2>
+  <p>Write to <a href="mailto:{{ page.contact_email }}">{{ page.contact_email }}</a> about how we use AI.</p>
+  {% endif %}
+
+  <p class="trust-foot">{% if page.updated_at %}Updated {{ page.updated_at.strftime("%-d %B %Y") }}. {% endif %}Kept with <a href="https://github.com/ayminovitch/annexa" rel="noopener">Annexa</a>, open-source EU AI Act compliance.</p>
+</section>
+{% endif %}
+{% endblock %}
