@@ -497,6 +497,20 @@ class AuthService:
             user_id=user.id,
         )
 
+    async def principal_for_email(self, tenant_id: TenantId, email: str) -> Principal | None:
+        async with self._uow_factory(tenant_id) as uow:
+            user = await uow.users.get_by_email(email.strip().lower())
+        if user is None or not user.is_active or user.tenant_id != tenant_id:
+            return None
+        return Principal(
+            kind=PrincipalKind.USER,
+            subject_id=str(user.id),
+            tenant_id=user.tenant_id,
+            permissions=permissions_for(user.role),
+            role=user.role,
+            user_id=user.id,
+        )
+
     async def authenticate_api_key(self, raw_key: str) -> Principal:
         parsed = parse_api_key(raw_key)
         if parsed is None:

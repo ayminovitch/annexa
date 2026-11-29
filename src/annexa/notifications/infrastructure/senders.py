@@ -147,10 +147,12 @@ class ChannelRouter(NotificationSender):
         http: NotificationSender,
         email: NotificationSender,
         tickets: NotificationSender | None = None,
+        slack_app: NotificationSender | None = None,
     ) -> None:
         self._http = http
         self._email = email
         self._tickets = tickets
+        self._slack_app = slack_app
 
     async def send(self, message: OutboxMessage) -> None:
         if message.channel == NotificationChannel.EMAIL:
@@ -159,5 +161,9 @@ class ChannelRouter(NotificationSender):
             if self._tickets is None:
                 raise PermanentDeliveryError("Ticket delivery is not configured.")
             await self._tickets.send(message)
+        elif message.channel == NotificationChannel.SLACK_APP:
+            if self._slack_app is None:
+                raise PermanentDeliveryError("Slack app delivery is not configured.")
+            await self._slack_app.send(message)
         else:
             await self._http.send(message)

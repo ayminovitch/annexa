@@ -24,6 +24,7 @@ class NotificationChannel(StrEnum):
     GITHUB = "github"
     JIRA = "jira"
     LINEAR = "linear"
+    SLACK_APP = "slack_app"
 
 
 TICKET_CHANNELS = frozenset(

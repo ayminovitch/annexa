@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Header, Request, status
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from annexa.drift.application.service import CiEvent, CiEventKind
@@ -164,3 +165,25 @@ async def remove_target(
     target_id: uuid.UUID, principal: PrincipalDep, container: ContainerDep
 ) -> None:
     await container.notification_targets.remove(principal, NotificationTargetId(target_id))
+
+
+@router.post(
+    "/integrations/slack/{target_id}/interactions",
+    include_in_schema=False,
+)
+async def slack_interactions(
+    target_id: uuid.UUID,
+    request: Request,
+    container: ContainerDep,
+    timestamp: Annotated[str, Header(alias="X-Slack-Request-Timestamp", max_length=20)] = "",
+    signature: Annotated[str, Header(alias="X-Slack-Signature", max_length=100)] = "",
+) -> Response:
+    reply = await container.slack_approvals.handle(
+        NotificationTargetId(target_id),
+        timestamp=timestamp,
+        signature=signature,
+        body=await request.body(),
+    )
+    if reply.body is not None:
+        return JSONResponse(reply.body, status_code=reply.status)
+    return Response(status_code=reply.status)

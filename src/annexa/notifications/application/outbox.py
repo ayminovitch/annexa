@@ -66,6 +66,8 @@ class OutboxRepository(Protocol):
 class NotificationTargetRepository(Protocol):
     async def add(self, target: NotificationTarget) -> None: ...
 
+    async def get(self, target_id: NotificationTargetId) -> NotificationTarget | None: ...
+
     async def list_all(self) -> list[NotificationTarget]: ...
 
     async def delete(self, target_id: NotificationTargetId) -> bool: ...
@@ -222,15 +224,18 @@ class OutboxRelayService:
 REPOSITORY = re.compile(r"^(?!\.)[A-Za-z0-9_.-]{1,100}/(?!\.)[A-Za-z0-9_.-]{1,100}$")
 JIRA_PROJECT = re.compile(r"^[A-Z][A-Z0-9_]{1,19}$")
 LINEAR_TEAM = re.compile(r"^[A-Za-z0-9-]{1,64}$")
+SLACK_CHANNEL = re.compile(r"^[CG][A-Z0-9]{6,20}$")
 REQUIRED_SECRETS: dict[NotificationChannel, tuple[str, ...]] = {
     NotificationChannel.GITHUB: ("token",),
     NotificationChannel.JIRA: ("token",),
     NotificationChannel.LINEAR: ("api_key",),
+    NotificationChannel.SLACK_APP: ("bot_token", "signing_secret"),
 }
 ALLOWED_OPTIONS: dict[NotificationChannel, frozenset[str]] = {
     NotificationChannel.GITHUB: frozenset({"labels"}),
     NotificationChannel.JIRA: frozenset({"email", "project", "issue_type"}),
     NotificationChannel.LINEAR: frozenset(),
+    NotificationChannel.SLACK_APP: frozenset(),
 }
 
 
@@ -275,6 +280,10 @@ def validate_destination(channel: NotificationChannel, destination: str) -> str:
     if channel == NotificationChannel.GITHUB:
         if not REPOSITORY.match(cleaned):
             raise InvalidInputError("Give the GitHub repository as owner/name.")
+        return cleaned
+    if channel == NotificationChannel.SLACK_APP:
+        if not SLACK_CHANNEL.match(cleaned):
+            raise InvalidInputError("Give the Slack channel ID, such as C0123ABCDEF.")
         return cleaned
     if channel == NotificationChannel.LINEAR:
         if not LINEAR_TEAM.match(cleaned):

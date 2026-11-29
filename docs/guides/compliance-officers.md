@@ -29,6 +29,8 @@ For each system:
 3. Write a **Decision note** that explains your reasoning to an auditor reading it in two years.
 4. Click **Approve**, or **Reject** to send the system back to draft for a better description.
 
+If your organisation connected a Slack app, review requests also arrive in Slack with **Approve as proposed** and **Send back** buttons. Both ask for the decision note. Corrections to the tier or role still happen here. See [Approve from Slack](notifications.md#approve-from-slack).
+
 !!! note "Article 6(3)"
     An Annex III system can be classified below high-risk when it only performs a narrow procedural or preparatory task. Annexa asks for a rationale, refuses the exception when the system profiles people, and adds the duty to document the assessment and register the system.
 

@@ -97,6 +97,20 @@ def _message(row: OutboxMessageModel) -> OutboxMessage:
     )
 
 
+def _target(r: NotificationTargetModel) -> NotificationTarget:
+    return NotificationTarget(
+        id=NotificationTargetId(r.id),
+        tenant_id=TenantId(r.tenant_id),
+        channel=r.channel,
+        destination=r.destination,
+        event_types=frozenset(r.event_types),
+        active=r.active,
+        created_at=r.created_at,
+        options=dict(r.options or {}),
+        credentials=r.credentials_encrypted,
+    )
+
+
 class SqlAlchemyOutboxRepository(OutboxRepository):
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
@@ -202,6 +216,16 @@ class SqlAlchemyNotificationTargetRepository(TenantScoped, NotificationTargetRep
         )
         await self._session.flush()
 
+    async def get(self, target_id: NotificationTargetId) -> NotificationTarget | None:
+        result = await self._session.execute(
+            self._scope(
+                select(NotificationTargetModel).where(NotificationTargetModel.id == target_id),
+                NotificationTargetModel.tenant_id,
+            )
+        )
+        row = result.scalar_one_or_none()
+        return _target(row) if row is not None else None
+
     async def list_all(self) -> list[NotificationTarget]:
         result = await self._session.execute(
             self._scope(
@@ -209,20 +233,7 @@ class SqlAlchemyNotificationTargetRepository(TenantScoped, NotificationTargetRep
                 NotificationTargetModel.tenant_id,
             )
         )
-        return [
-            NotificationTarget(
-                id=NotificationTargetId(r.id),
-                tenant_id=TenantId(r.tenant_id),
-                channel=r.channel,
-                destination=r.destination,
-                event_types=frozenset(r.event_types),
-                active=r.active,
-                created_at=r.created_at,
-                options=dict(r.options or {}),
-                credentials=r.credentials_encrypted,
-            )
-            for r in result.scalars()
-        ]
+        return [_target(r) for r in result.scalars()]
 
     async def delete(self, target_id: NotificationTargetId) -> bool:
         result = await self._session.execute(

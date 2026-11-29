@@ -12,6 +12,7 @@ from annexa.compliance.application.literacy import LiteracyService
 from annexa.compliance.application.marking import ContentCredentialSigner, MarkingService
 from annexa.compliance.application.monitoring import MonitoringService
 from annexa.compliance.application.services import ComplianceService
+from annexa.compliance.application.slack_approvals import SlackApprovalService
 from annexa.compliance.application.suppliers import SupplierService
 from annexa.compliance.application.transparency import TransparencyService
 from annexa.compliance.application.trust import TrustService
@@ -36,12 +37,14 @@ from annexa.notifications.application.outbox import (
     OutboxRelayService,
     broadcast,
 )
+from annexa.notifications.domain.outbox import NotificationTarget
 from annexa.notifications.infrastructure.senders import (
     ChannelRouter,
     HttpNotificationSender,
     SmtpConfig,
     SmtpNotificationSender,
 )
+from annexa.notifications.infrastructure.slack_app import SlackAppSender, SlackClient
 from annexa.notifications.infrastructure.tickets import TicketSender
 from annexa.regulation.application.services import RegulationService
 from annexa.regulation.application.watch import RegulationWatchService
@@ -51,7 +54,7 @@ from annexa.rules.application.engine import load_rulepack
 from annexa.rules.domain.models import RulePack
 from annexa.shared.application.llm import EmbeddingProvider, LLMProvider
 from annexa.shared.application.ratelimit import RateLimiter
-from annexa.shared.domain.ids import TenantId
+from annexa.shared.domain.ids import NotificationTargetId, TenantId
 from annexa.shared.domain.time import Clock, SystemClock
 from annexa.shared.infrastructure.database import Database
 from annexa.shared.infrastructure.llm.anthropic import AnthropicProvider
@@ -182,6 +185,7 @@ class Container:
         self.redis: Redis = Redis.from_url(self.settings.redis_url)
         self.rate_limiter: RateLimiter = rate_limiter or RedisRateLimiter(self.redis)
         self.cipher = FernetSecretCipher(self.settings.encryption_key())
+        self.slack_client = SlackClient()
         self.models = models or build_language_models(self.settings)
         self.rulepack: RulePack = load_rulepack(self.settings.rulepack_path)
         self.classifier: UseCaseClassifier = classifier or (
@@ -302,15 +306,28 @@ class Container:
             if self.settings.smtp_host
             else None
         )
+        self.slack_approvals = SlackApprovalService(
+            find_target=self._find_target,
+            principal_for_email=self.auth.principal_for_email,
+            register=self.register,
+            slack=self.slack_client,
+            cipher=self.cipher,
+            clock=self.clock,
+        )
         self.outbox_relay = OutboxRelayService(
             lambda: self.uow(bypass=True),
             ChannelRouter(
                 HttpNotificationSender(),
                 SmtpNotificationSender(smtp),
                 TicketSender(self.cipher, self.settings.public_url),
+                SlackAppSender(self.cipher, self.settings.public_url, self.slack_client),
             ),
             self.clock,
         )
+
+    async def _find_target(self, target_id: NotificationTargetId) -> NotificationTarget | None:
+        async with self.uow(bypass=True) as uow:
+            return await uow.notification_targets.get(target_id)
 
     def uow(self, *, tenant_id: TenantId | None = None, bypass: bool = False) -> AppUnitOfWork:
         return AppUnitOfWork(
