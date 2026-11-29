@@ -45,6 +45,8 @@ Access tokens
 | `/evidence` | Record runtime decisions in the ledger. |
 | `/otlp/v1/traces` | Receive OpenTelemetry traces as evidence. |
 | `/systems/{id}/monitoring` | The post-market monitoring report and favourable outcomes. |
+| `/systems/{id}/audit-pack` | A signed zip of everything Annexa holds about a system, for auditors. |
+| `/audit-packs/verify` | Check an audit pack's files, signature, key and evidence chain. |
 | `/systems/{id}/ledger/verify` | Verify a system's evidence chain and checkpoints. |
 | `/incidents` | Article 73 serious incidents. |
 | `/screenings` | Screen a description without adding it to the register. |

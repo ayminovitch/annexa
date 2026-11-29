@@ -16,6 +16,59 @@ Obligations and documents
 The audit log
 :   Every change in the organisation, with who made it, when, from which IP address and under which request id. Filter it by action in the console.
 
+## Get an audit pack
+
+An audit pack is one signed zip that holds everything Annexa knows about a system. On the system page, click **Download audit pack**. Through the API:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" -o pack.zip \
+  https://annexa.example.com/systems/$SYSTEM_ID/audit-pack
+```
+
+Anyone with `documents:read` and `evidence:read` can download one, including auditors and API keys. Each download is recorded in the audit log as `audit_pack.generated`, with the manifest's SHA-256 digest.
+
+| File | Contents |
+| --- | --- |
+| `system.json` | The register entry |
+| `assessments.json` | Every screening and decision, with who decided and the rule pack version |
+| `obligations.json` | The duties that apply, with dates and sources |
+| `registration.json` | Annex VIII registration data and missing fields |
+| `transparency.json` | Article 50 answers and findings |
+| `supplier.json` | Supplier details and questionnaire answers, for AI you buy |
+| `monitoring.json` | The post-market monitoring report |
+| `incidents.json` | Serious incidents |
+| `audit-log.json` | The latest 500 audit events about the system, if your role can read the audit log |
+| `documents/` | Annex IV, FRIA and Article 50 drafts as PDF and Markdown |
+| `evidence/entries.jsonl` | Every retained evidence entry, with its payload and hashes |
+| `evidence/checkpoints.json` | The ledger's signed checkpoints |
+| `evidence/verification.json` | The server's own verification result |
+| `README.md` | What's inside and how to check it |
+| `manifest.json` | Every file's SHA-256 digest, and facts about the system and the export |
+| `manifest.sig`, `public-key.pem` | The manifest's Ed25519 signature and the key that made it |
+| `SHA256SUMS` | The digests in the format `sha256sum` reads |
+
+### Check a pack
+
+With standard tools, inside the unzipped folder:
+
+```bash
+sha256sum -c SHA256SUMS
+openssl pkeyutl -verify -pubin -inkey public-key.pem -rawin \
+  -in manifest.json -sigfile manifest.sig
+```
+
+On macOS, use `shasum -a 256 -c SHA256SUMS`, and OpenSSL 3 from Homebrew: the LibreSSL that ships with macOS can't verify Ed25519 signatures.
+
+Then compare the manifest's `key_id` with the one at `https://annexa.example.com/.well-known/annexa-ledger-key`. A valid signature only shows the pack wasn't changed. The matching key shows the organisation's Annexa server produced it.
+
+`annexa-admin verify-pack` does all of that, and also rebuilds every evidence hash from `entries.jsonl` and checks each signed checkpoint, so you don't need to trust the server's own `verification.json`:
+
+```bash
+annexa-admin verify-pack pack.zip --server https://annexa.example.com
+```
+
+It exits with `1` if anything fails. Members of the organisation can also upload a pack under **Check a pack** in the console, or post it to `POST /audit-packs/verify`.
+
 ## Verify the evidence ledger
 
 Each system's runtime decisions form a hash chain: every entry includes the hash of the one before, so changing or deleting an entry breaks every hash after it. The database refuses updates and deletes on the ledger table.

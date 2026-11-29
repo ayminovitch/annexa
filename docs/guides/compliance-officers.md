@@ -63,6 +63,8 @@ Each system page offers drafts of:
 
 Download them in Word to edit, PDF to share, or Markdown to keep in a repository. Every draft lists its gaps at the top. Fill them in with the system's owners and have counsel review the result.
 
+When an auditor, a customer or a market surveillance authority asks for evidence, send an **audit pack** from the system page: one signed zip with the drafts, every decision, the monitoring report, incidents and the evidence ledger. The recipient can check it without an account. See [Get an audit pack](auditors.md#get-an-audit-pack).
+
 ## Train the people who use AI
 
 Article 4 applies to every organisation that uses AI. Under **AI literacy**, add the starter modules, paste the list of people with their groups, and send each person their link. See [AI literacy](literacy.md).

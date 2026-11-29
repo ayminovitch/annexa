@@ -138,7 +138,7 @@ class TenantWebhookSecrets(WebhookSecrets):
         return self._container.cipher.decrypt(encrypted)
 
 
-def _version() -> str:
+def app_version() -> str:
     try:
         return version("annexa")
     except PackageNotFoundError:
@@ -153,7 +153,7 @@ def build_c2pa_signer(settings: Settings) -> ContentCredentialSigner | None:
         private_key=read_pem(settings.c2pa_signing_key.get_secret_value()),
         algorithm=settings.c2pa_signing_alg,
         tsa_url=settings.c2pa_tsa_url,
-        version=_version(),
+        version=app_version(),
     )
 
 

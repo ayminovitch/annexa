@@ -127,6 +127,17 @@
     {% endif %}
   </section>
 
+  {% if can("documents:read") and can("evidence:read") %}
+  <section class="sheet" aria-labelledby="pack-title">
+    <div class="section-head">
+      <h2 id="pack-title">Audit pack</h2>
+      <a class="button" href="/console/systems/{{ system.id }}/audit-pack" download>Download audit pack</a>
+    </div>
+    <p>One signed zip for an auditor or a market surveillance authority: the register entry, every classification decision, obligations, Annex VIII data, the draft documents as PDF, Article 50 answers, supplier answers, the monitoring report, incidents, audit events and the full evidence ledger with its signed checkpoints.</p>
+    <p class="hint">Every file is listed with its SHA-256 digest in a manifest signed with your ledger key, so anyone can check that nothing changed. <a href="/console/audit-packs/check">Check a pack</a> you received.</p>
+  </section>
+  {% endif %}
+
   <section class="sheet" aria-labelledby="art50-title">
     <div class="section-head">
       <h2 id="art50-title">Transparency under Article 50</h2>

@@ -12,6 +12,7 @@ from annexa.entrypoints.http import console_support
 from annexa.entrypoints.http.errors import install_error_handlers
 from annexa.entrypoints.http.middleware import RequestContextMiddleware
 from annexa.entrypoints.http.routes import (
+    audit_packs,
     compliance,
     console,
     dashboard,
@@ -29,6 +30,7 @@ from annexa.entrypoints.http.routes import (
     transparency,
     trust,
 )
+from annexa.entrypoints.http.routes.audit_packs import MAX_UPLOAD_BYTES, PACK_UPLOAD_PATHS
 from annexa.entrypoints.http.routes.monitoring import MAX_OTLP_BYTES, OTLP_PATHS
 from annexa.entrypoints.http.routes.transparency import MEDIA_UPLOAD_PATHS
 from annexa.entrypoints.paths import STATIC_DIR
@@ -71,6 +73,7 @@ def create_app(container_factory: Callable[[], Container] = Container) -> FastAP
         upload_limits={
             **{path: MAX_MEDIA_BYTES for path in MEDIA_UPLOAD_PATHS},
             **{path: MAX_OTLP_BYTES for path in OTLP_PATHS},
+            **{path: MAX_UPLOAD_BYTES for path in PACK_UPLOAD_PATHS},
         },
     )
     for module in (
@@ -90,6 +93,7 @@ def create_app(container_factory: Callable[[], Container] = Container) -> FastAP
         trust,
         literacy,
         monitoring,
+        audit_packs,
     ):
         app.include_router(module.router)
     app.include_router(trust.public_router)

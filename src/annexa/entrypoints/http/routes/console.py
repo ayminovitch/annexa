@@ -59,6 +59,12 @@ from annexa.entrypoints.http.downloads import (
     registration_docx_response,
     slug,
 )
+from annexa.entrypoints.http.routes.audit_packs import (
+    check_pack,
+    generate_pack,
+    pack_response,
+    read_pack_upload,
+)
 from annexa.entrypoints.http.routes.regulation import _frames
 from annexa.entrypoints.http.routes.suppliers import questionnaire_url
 from annexa.entrypoints.http.routes.transparency import marked_response, read_upload
@@ -1117,6 +1123,43 @@ async def mark_media_console(
             container, f"/console/systems/{system_id}/transparency#mark-title", exc.detail, "error"
         )
     return marked_response(marked, file.filename)
+
+
+@router.get("/systems/{system_id}/audit-pack")
+async def audit_pack_download(
+    system_id: uuid.UUID, principal: ConsolePrincipal, container: ContainerDep
+) -> Response:
+    try:
+        pack = await generate_pack(container, principal, SystemId(system_id))
+    except DomainError as exc:
+        return done(container, f"/console/systems/{system_id}#pack-title", exc.detail, "error")
+    return pack_response(pack)
+
+
+@router.get("/audit-packs/check", response_class=HTMLResponse)
+async def audit_pack_check(
+    request: Request, principal: ConsolePrincipal, container: ContainerDep
+) -> Response:
+    return render.page(request, container, "console/audit_pack.html", {"report": None})
+
+
+@router.post("/audit-packs/verify", dependencies=[Csrf], response_class=HTMLResponse)
+async def audit_pack_verify(
+    request: Request,
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    file: Annotated[UploadFile, File()],
+) -> Response:
+    try:
+        report = await check_pack(container, await read_pack_upload(file))
+    except DomainError as exc:
+        return done(container, "/console/audit-packs/check", exc.detail, "error")
+    return render.page(
+        request,
+        container,
+        "console/audit_pack.html",
+        {"report": report, "filename": file.filename or "Audit pack"},
+    )
 
 
 @router.get("/incidents", response_class=HTMLResponse)

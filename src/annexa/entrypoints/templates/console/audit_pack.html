@@ -1,0 +1,43 @@
+{% extends "console/base.html" %}
+{% block title %}Check an audit pack{% endblock %}
+{% block content %}
+<article class="system">
+  <header class="system-head">
+    <p class="crumb"><a href="/console">Register</a></p>
+    <h1>Check an audit pack</h1>
+    <p class="description">Upload an audit pack to confirm that no file was changed after it was signed, that this Annexa server signed it, and that the evidence ledger inside is unbroken. The pack is checked in memory and not stored.</p>
+  </header>
+
+  <section class="sheet" aria-labelledby="check-title">
+    <h2 id="check-title">Audit pack</h2>
+    <form method="post" action="/console/audit-packs/verify" enctype="multipart/form-data" class="stack">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label for="pack-file">Zip file</label>
+      <input id="pack-file" name="file" type="file" required accept=".zip,application/zip">
+      <button type="submit">Check pack</button>
+    </form>
+  </section>
+
+  {% if report %}
+  <section class="sheet" aria-labelledby="result-title" aria-live="polite">
+    <h2 id="result-title">{{ filename }}</h2>
+    <p class="ledger-verdict {{ 'ok' if report.valid else 'broken' }}">
+      {% if report.valid %}Intact and signed by this server.{% else %}This pack failed verification.{% endif %}
+    </p>
+    <dl class="facts">
+      {% if report.system_name %}<div><dt>System</dt><dd>{{ report.system_name }}{% if report.organisation %} ({{ report.organisation }}){% endif %}</dd></div>{% endif %}
+      {% if report.generated_at %}<div><dt>Generated</dt><dd>{{ report.generated_at[:19]|replace("T", " ") }} UTC</dd></div>{% endif %}
+      <div><dt>Signature</dt><dd>{{ "Valid" if report.signature_ok else "Not valid" }}</dd></div>
+      <div><dt>Signing key</dt><dd>{% if report.trusted_key %}This server's ledger key{% elif report.key_id %}Unknown key <code>{{ report.key_id }}</code>{% else %}None{% endif %}</dd></div>
+      <div><dt>Files</dt><dd>{{ report.files_checked }} checked, {{ "all intact" if report.files_ok else "changes found" }}</dd></div>
+      {% if report.evidence_ok is not none %}<div><dt>Evidence</dt><dd>{{ report.evidence_entries }} {{ "entry" if report.evidence_entries == 1 else "entries" }}, chain {{ "unbroken" if report.evidence_ok else "broken" }}, {{ report.checkpoints_verified }} signed {{ "checkpoint" if report.checkpoints_verified == 1 else "checkpoints" }}</dd></div>{% endif %}
+    </dl>
+    {% if report.problems %}
+    <ul class="hint-list">
+      {% for problem in report.problems %}<li>{{ problem }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  {% endif %}
+</article>
+{% endblock %}

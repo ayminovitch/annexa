@@ -4,12 +4,14 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Annotated
 
+import httpx
 import typer
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from annexa.assessment.application.keyword_classifier import KeywordClassifier
 from annexa.compliance.infrastructure.c2pa_signer import make_test_certificate
+from annexa.documents.infrastructure.audit_pack import verify_pack
 from annexa.entrypoints.demo_seed import (
     AUDITOR_EMAIL,
     DEMO_TENANT,
@@ -33,6 +35,7 @@ from annexa.regulation.infrastructure.eurlex import (
     download_act,
     parse_act,
 )
+from annexa.shared.infrastructure.signing import key_id_for
 
 app = typer.Typer(help="Annexa administration commands.", no_args_is_help=True)
 
@@ -294,3 +297,65 @@ def c2pa_test_certificate(
         "Use this only for testing: viewers will report the signer as untrusted. For production, "
         "use a certificate from a certification authority on the C2PA trust list."
     )
+
+
+def _published_key(server: str) -> dict[str, str]:
+    url = f"{server.rstrip('/')}/.well-known/annexa-ledger-key"
+    response = httpx.get(url, timeout=15.0, follow_redirects=True)
+    response.raise_for_status()
+    body = response.json()
+    return {str(body["key_id"]): str(body["public_key"])}
+
+
+@app.command(
+    "verify-pack",
+    help="Check an audit pack: file digests, the manifest signature and the evidence chain.",
+)
+def verify_pack_command(
+    pack: Annotated[Path, typer.Argument(exists=True, dir_okay=False, readable=True)],
+    server: Annotated[
+        str | None,
+        typer.Option(help="Annexa address whose published ledger key must have signed the pack"),
+    ] = None,
+    public_key: Annotated[
+        list[str] | None,
+        typer.Option("--public-key", help="Trusted Ed25519 public key, base64. Repeatable."),
+    ] = None,
+) -> None:
+    trusted: dict[str, str] | None = None
+    if server or public_key:
+        trusted = {key_id_for(k): k for k in public_key or []}
+        if server:
+            try:
+                trusted.update(_published_key(server))
+            except (httpx.HTTPError, KeyError, ValueError) as exc:
+                typer.echo(f"Couldn't read the published key from {server}: {exc}", err=True)
+                raise typer.Exit(code=2) from exc
+    report = verify_pack(pack.read_bytes(), trusted)
+    if report.system_name:
+        typer.echo(f"System:        {report.system_name} ({report.organisation or 'unknown'})")
+        typer.echo(f"Generated:     {report.generated_at}")
+    typer.echo(f"Signing key:   {report.key_id or 'none'}")
+    typer.echo(f"Signature:     {'valid' if report.signature_ok else 'NOT VALID'}")
+    if report.trusted_key is not None:
+        typer.echo(f"Trusted key:   {'yes' if report.trusted_key else 'NO'}")
+    intact = "intact" if report.files_ok else "NOT INTACT"
+    typer.echo(f"Files:         {report.files_checked} checked, {intact}")
+    if report.evidence_ok is not None:
+        typer.echo(
+            f"Evidence:      {report.evidence_entries} entries, "
+            f"chain {'valid' if report.evidence_ok else 'BROKEN'}, "
+            f"{report.checkpoints_verified} signed checkpoints verified"
+        )
+    for problem in report.problems:
+        typer.echo(f"- {problem}")
+    if report.valid:
+        typer.echo("The pack is intact and signed.")
+        if report.trusted_key is None:
+            typer.echo(
+                "Compare the signing key with the key_id at "
+                "<annexa address>/.well-known/annexa-ledger-key, or pass --server."
+            )
+        return
+    typer.echo("The pack failed verification.", err=True)
+    raise typer.Exit(code=1)

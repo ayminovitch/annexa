@@ -256,6 +256,22 @@ class ComplianceService:
             "missing": missing,
         }
 
+    async def record_audit_pack(
+        self, actor: Principal, system_id: SystemId, *, manifest_sha256: str, files: int
+    ) -> None:
+        require(actor, Permission.DOCUMENTS_READ)
+        async with self._uow_factory(actor) as uow:
+            if await uow.systems.get(system_id) is None:
+                raise NotFoundError("AI system not found.")
+            await self._audit(
+                uow,
+                actor,
+                "audit_pack.generated",
+                system_id,
+                {"manifest_sha256": manifest_sha256, "files": files},
+            )
+            await uow.commit()
+
     async def rulepack_impact(self, actor: Principal) -> list[RulepackImpact]:
         require(actor, Permission.SYSTEMS_READ)
         impacts: list[RulepackImpact] = []
