@@ -77,6 +77,10 @@ When a customer asks how you use AI, send them your [trust page](trust.md), or p
 
 If your administrator has connected a language model and loaded the regulation, **Ask the Act** answers questions about the AI Act and cites the articles it used. Check the citations before you rely on an answer.
 
+## Reuse the work for other frameworks
+
+If your organisation follows ISO/IEC 42001, the NIST AI RMF or the GDPR, open **Frameworks** to see which controls your Annexa records already support, and download a CSV to start your Statement of Applicability. See [ISO 42001, NIST AI RMF and GDPR](frameworks.md).
+
 ## A weekly routine
 
 - [ ] Clear the **Reviews** tab.

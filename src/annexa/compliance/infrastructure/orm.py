@@ -5,7 +5,7 @@ from sqlalchemy import Boolean, ForeignKey, Integer, String, Text, select
 from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.orm import Mapped, mapped_column
 
-from annexa.compliance.application.services import IncidentRepository
+from annexa.compliance.application.incidents import IncidentRepository
 from annexa.compliance.application.transparency import (
     BOOLEAN_FIELDS,
     TEXT_FIELDS,

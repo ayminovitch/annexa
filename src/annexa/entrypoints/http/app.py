@@ -17,6 +17,7 @@ from annexa.entrypoints.http.routes import (
     console,
     dashboard,
     evidence,
+    frameworks,
     health,
     identity,
     integrations,
@@ -94,6 +95,7 @@ def create_app(container_factory: Callable[[], Container] = Container) -> FastAP
         literacy,
         monitoring,
         audit_packs,
+        frameworks,
     ):
         app.include_router(module.router)
     app.include_router(trust.public_router)

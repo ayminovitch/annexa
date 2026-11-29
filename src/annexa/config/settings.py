@@ -88,6 +88,7 @@ class Settings(BaseSettings):
     c2pa_signing_alg: str = "es256"
     c2pa_tsa_url: str | None = None
     catalog_path: Path = Path(__file__).resolve().parents[3] / "catalog" / "ai_tools.yaml"
+    frameworks_path: Path = Path(__file__).resolve().parents[3] / "catalog" / "frameworks.yaml"
 
     trusted_hosts: list[str] = ["*"]
 

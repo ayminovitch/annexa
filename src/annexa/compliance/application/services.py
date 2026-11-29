@@ -6,6 +6,7 @@ from typing import Any, Protocol
 
 from annexa.assessment.domain.entities import AssessmentStatus
 from annexa.assessment.domain.ports import AssessmentRepository
+from annexa.compliance.application.incidents import IncidentRepository
 from annexa.compliance.application.literacy import (
     CompletionRepository,
     LearnerRepository,
@@ -43,18 +44,6 @@ from annexa.shared.domain.ids import IncidentId, SystemId, generate_uuid
 from annexa.shared.domain.time import Clock
 
 TRANSPARENCY_FIELDS = (*BOOLEAN_FIELDS, *TEXT_FIELDS)
-
-
-class IncidentRepository(Protocol):
-    async def add(self, incident: Incident) -> None: ...
-
-    async def get(self, incident_id: IncidentId) -> Incident | None: ...
-
-    async def save(self, incident: Incident) -> None: ...
-
-    async def list_all(
-        self, *, status: IncidentStatus | None = None, system_id: SystemId | None = None
-    ) -> list[Incident]: ...
 
 
 class ComplianceUnitOfWork(UnitOfWork, Protocol):

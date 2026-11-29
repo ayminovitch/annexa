@@ -31,6 +31,7 @@ NAV: tuple[tuple[str, str, Permission | None], ...] = (
     ("Suppliers", "/console/suppliers", None),
     ("AI literacy", "/console/literacy", None),
     ("Trust", "/console/trust", None),
+    ("Frameworks", "/console/frameworks", None),
     ("Ask the Act", "/console/ask", Permission.REGULATION_ASK),
     ("Audit log", "/console/audit", Permission.AUDIT_READ),
     ("Settings", "/console/settings", None),

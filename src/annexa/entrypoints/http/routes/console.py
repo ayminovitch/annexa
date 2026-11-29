@@ -24,6 +24,12 @@ from annexa.compliance.application.transparency import (
 )
 from annexa.compliance.application.trust import TrustPageInput
 from annexa.compliance.domain.due_diligence import TOPIC_LABELS
+from annexa.compliance.domain.frameworks import (
+    SIGNAL_LABELS,
+    SIGNAL_LINKS,
+    STATUS_LABELS,
+)
+from annexa.compliance.domain.frameworks import Status as FrameworkStatus
 from annexa.compliance.domain.incidents import IncidentSeverity, IncidentStatus
 from annexa.compliance.domain.marking import SourceType
 from annexa.compliance.domain.media import inspect_media
@@ -65,6 +71,7 @@ from annexa.entrypoints.http.routes.audit_packs import (
     pack_response,
     read_pack_upload,
 )
+from annexa.entrypoints.http.routes.frameworks import report_csv
 from annexa.entrypoints.http.routes.regulation import _frames
 from annexa.entrypoints.http.routes.suppliers import questionnaire_url
 from annexa.entrypoints.http.routes.transparency import marked_response, read_upload
@@ -1140,7 +1147,9 @@ async def audit_pack_download(
 async def audit_pack_check(
     request: Request, principal: ConsolePrincipal, container: ContainerDep
 ) -> Response:
-    return render.page(request, container, "console/audit_pack.html", {"report": None})
+    return render.page(
+        request, container, "console/audit_pack.html", {"report": None}, principal=principal
+    )
 
 
 @router.post("/audit-packs/verify", dependencies=[Csrf], response_class=HTMLResponse)
@@ -1159,7 +1168,40 @@ async def audit_pack_verify(
         container,
         "console/audit_pack.html",
         {"report": report, "filename": file.filename or "Audit pack"},
+        principal=principal,
     )
+
+
+@router.get("/frameworks", response_class=HTMLResponse)
+async def frameworks_page(
+    request: Request,
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    framework: Annotated[str | None, Query(max_length=40)] = None,
+) -> Response:
+    overview = await container.frameworks.overview(principal)
+    report = next((r for r in overview if r.framework.key == framework), overview[0])
+    return render.page(
+        request,
+        container,
+        "console/frameworks.html",
+        {
+            "overview": overview,
+            "report": report,
+            "statuses": list(FrameworkStatus),
+            "status_labels": STATUS_LABELS,
+            "signal_labels": SIGNAL_LABELS,
+            "signal_links": SIGNAL_LINKS,
+        },
+        principal=principal,
+        active="/console/frameworks",
+    )
+
+
+@router.get("/frameworks/{key}.csv")
+async def framework_csv(key: str, principal: ConsolePrincipal, container: ContainerDep) -> Response:
+    report = await container.frameworks.report(principal, key)
+    return report_csv(report, f"{container.clock.now():%Y%m%d}")
 
 
 @router.get("/incidents", response_class=HTMLResponse)

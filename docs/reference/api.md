@@ -42,6 +42,7 @@ Access tokens
 | `/literacy` | AI literacy modules, people, links and completions. |
 | `/trust-page` | The organisation's public trust page settings. |
 | `/trust/answers` | Draft answers to a customer's AI questionnaire. |
+| `/frameworks`, `/frameworks/{key}` | Your records mapped to ISO/IEC 42001, the NIST AI RMF and the GDPR, as JSON or CSV. |
 | `/evidence` | Record runtime decisions in the ledger. |
 | `/otlp/v1/traces` | Receive OpenTelemetry traces as evidence. |
 | `/systems/{id}/monitoring` | The post-market monitoring report and favourable outcomes. |

@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Framework mapping: the organisation's records mapped to the 38 Annex A controls of ISO/IEC 42001, the 19 categories of the NIST AI RMF and nine GDPR articles, with live statuses (evidenced, partly evidenced, gap, not applicable or outside Annexa), the related AI Act articles, and a CSV export to start a Statement of Applicability. New **Frameworks** tab, API under `/frameworks`, and a replaceable mapping in `catalog/frameworks.yaml` (`FRAMEWORKS_PATH`).
 - Signed audit packs: one zip per system with the register entry, decisions, obligations, Annex VIII data, PDF and Markdown drafts, Article 50 and supplier answers, the monitoring report, incidents, audit events and every evidence entry with its signed checkpoints. A manifest of SHA-256 digests is signed with the ledger key and ships with `SHA256SUMS` and the public key, so a pack checks with `sha256sum` and `openssl`. Download from the system page or `GET /systems/{id}/audit-pack`; check one in the console, through `POST /audit-packs/verify`, or offline with `annexa-admin verify-pack`, which also rebuilds the evidence chain. Each download is recorded as `audit_pack.generated`.
 - Mark generated content (Article 50(2)): `POST /transparency/mark-media` and a console form add an IPTC digital source type to JPEG and PNG files and, with `C2PA_SIGNING_CERT` and `C2PA_SIGNING_KEY` set, signed C2PA content credentials to images, video and audio. Files are processed in memory and not stored. `annexa-admin c2pa-test-certificate` writes a self-issued pair for trying it out, and the SDK gains `AnnexaClient.mark_media`.
 - `<ai-disclosure>`, a dependency-free web component in `packages/annexa-disclosure` and served at `/static/ai-disclosure.js`, that shows the Article 50 wording in chat widgets and beside generated content in four languages, plus `disclosureText()` for server-side use.
@@ -27,6 +28,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- The **Check a pack** page now shows the console menu.
 - The register's heading says there are no deadlines yet, instead of none upcoming, until a classification is approved.
 - The README no longer describes webhook notifications as signed; they carry `X-Annexa-Event` and `Idempotency-Key` headers.
 - Screening treats chatbots, voice agents and other conversational systems as at least Article 50(1) transparency risk, in both the LLM prompt and the keyword patterns. With `google/gemini-2.5-flash`: 18/18 on the new set, 20/20 on the held-out set and 56/60 on the regression set, with no under-classification on any of them.

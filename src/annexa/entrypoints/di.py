@@ -7,6 +7,7 @@ from annexa.assessment.application.keyword_classifier import KeywordClassifier
 from annexa.assessment.application.llm_classifier import LlmClassifier
 from annexa.assessment.application.services import RegisterService
 from annexa.assessment.domain.ports import UseCaseClassifier
+from annexa.compliance.application.frameworks import FrameworkService
 from annexa.compliance.application.literacy import LiteracyService
 from annexa.compliance.application.marking import ContentCredentialSigner, MarkingService
 from annexa.compliance.application.monitoring import MonitoringService
@@ -16,6 +17,7 @@ from annexa.compliance.application.transparency import TransparencyService
 from annexa.compliance.application.trust import TrustService
 from annexa.compliance.infrastructure.c2pa_signer import C2paSigner, read_pem
 from annexa.compliance.infrastructure.catalog import load_catalog
+from annexa.compliance.infrastructure.frameworks import load_frameworks
 from annexa.config.settings import Settings, get_settings
 from annexa.documents.application.service import DocumentService
 from annexa.drift.application.service import DriftService, WebhookSecrets
@@ -249,6 +251,9 @@ class Container:
             self.models.llm if self.models.llm.name != "disabled" else None,
             four_eyes=self.settings.require_four_eyes_approval,
             tier_labels={t.value: label for t, label in TIER_LABELS.items()},
+        )
+        self.frameworks = FrameworkService(
+            load_frameworks(self.settings.frameworks_path), self.trust.facts
         )
         self.documents = DocumentService(self.scoped, self.rulepack, self.clock)
         self.notification_targets = NotificationTargetService(self.scoped, self.clock)

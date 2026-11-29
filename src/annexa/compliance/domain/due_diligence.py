@@ -37,6 +37,10 @@ class OrgFacts:
     literacy_modules: int = 0
     literacy_people: int = 0
     literacy_percent: int | None = None
+    systems_with_recent_evidence: int = 0
+    incidents_open: int = 0
+    incidents_overdue: int = 0
+    trust_page_published: bool = False
 
     def tier_summary(self) -> str:
         parts = [f"{n} {label.lower()}" for label, n in self.by_tier.items() if n]

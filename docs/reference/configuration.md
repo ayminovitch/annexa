@@ -36,6 +36,7 @@ In production (`ENVIRONMENT=production`), Annexa refuses to start without `JWT_S
 | `REQUIRE_FOUR_EYES_APPROVAL` | `false` | Stop the person who requested a screening from approving it. |
 | `RULEPACK_PATH` | bundled pack | Use a different rule pack, such as one your counsel maintains. |
 | `CATALOG_PATH` | bundled catalogue | Use your own catalogue of AI tools. |
+| `FRAMEWORKS_PATH` | bundled mapping | Use your own mapping to ISO/IEC 42001, the NIST AI RMF, the GDPR or other frameworks. |
 | `EVIDENCE_RETENTION_DAYS` | unset | Delete evidence older than this, minimum 30. Unset keeps it forever. |
 | `AUDIT_RETENTION_DAYS` | unset | Delete audit events older than this, minimum 90. |
 

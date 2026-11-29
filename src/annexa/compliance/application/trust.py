@@ -1,11 +1,12 @@
 import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Protocol
 
 import structlog
 
+from annexa.compliance.application.incidents import IncidentRepository
 from annexa.compliance.application.literacy import (
     CompletionRepository,
     LearnerRepository,
@@ -21,6 +22,7 @@ from annexa.compliance.domain.due_diligence import (
     draft_answer,
     parse_questions,
 )
+from annexa.compliance.domain.incidents import IncidentStatus
 from annexa.compliance.domain.suppliers import missing_answers
 from annexa.compliance.domain.transparency import FindingStatus, assess_article_50
 from annexa.compliance.domain.trust import TrustPage
@@ -43,6 +45,7 @@ from annexa.shared.domain.time import Clock
 logger = structlog.get_logger()
 _DECIDED = {SystemState.APPROVED, SystemState.STALE}
 _LIST_LIMIT = 1000
+RECENT_EVIDENCE = timedelta(days=30)
 
 ANSWER_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -114,6 +117,9 @@ class TrustUnitOfWork(UnitOfWork, Protocol):
 
     @property
     def audit(self) -> AuditLog: ...
+
+    @property
+    def incidents(self) -> IncidentRepository: ...
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -308,7 +314,10 @@ class TrustService:
             records = {r.system_id: r for r in await uow.suppliers.list_all() if r.version}
             latest = await uow.questionnaires.latest_by_system()
             evidence = await uow.evidence.last_recorded([s.id for s in systems])
-            literacy = await literacy_summary(uow, self._clock.now())
+            now = self._clock.now()
+            literacy = await literacy_summary(uow, now)
+            open_incidents = await uow.incidents.list_all(status=IncidentStatus.OPEN)
+            page = await uow.trust.get()
             assessed = 0
             with_gaps = 0
             for system in systems:
@@ -349,6 +358,16 @@ class TrustService:
             literacy_modules=literacy.modules,
             literacy_people=literacy.people,
             literacy_percent=literacy.percent,
+            systems_with_recent_evidence=sum(
+                1
+                for s in systems
+                if s.id not in records
+                and s.id in evidence
+                and evidence[s.id] >= now - RECENT_EVIDENCE
+            ),
+            incidents_open=len(open_incidents),
+            incidents_overdue=sum(1 for i in open_incidents if i.is_overdue(now)),
+            trust_page_published=bool(page and page.enabled),
         )
 
     async def draft_answers(self, actor: Principal, text: str) -> DraftSet:

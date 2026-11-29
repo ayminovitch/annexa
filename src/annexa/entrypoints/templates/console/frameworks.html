@@ -1,0 +1,54 @@
+{% extends "console/base.html" %}
+{% block title %}Frameworks{% endblock %}
+{% block section %}Frameworks{% endblock %}
+{% set state_of = {'evidenced': 'approved', 'partial': 'in_review', 'gap': 'stale', 'not_applicable': 'retired', 'outside': 'retired'} %}
+{% block content %}
+<section class="hero compact" aria-labelledby="fw-title">
+  <h1 id="fw-title">The same work, mapped to other frameworks.</h1>
+  <p>What you record for the AI Act also counts towards ISO/IEC 42001, the NIST AI RMF and the GDPR. Each control shows what Annexa holds for it today, and what stays outside Annexa. Statuses update as your records change.</p>
+</section>
+
+<nav class="tabs framework-tabs" aria-label="Frameworks">
+  <ul>
+    {% for item in overview %}
+    <li><a href="/console/frameworks?framework={{ item.framework.key }}"{% if item.framework.key == report.framework.key %} aria-current="page"{% endif %}>{{ item.framework.name }}</a></li>
+    {% endfor %}
+  </ul>
+</nav>
+
+<section class="sheet" aria-labelledby="summary-title">
+  <div class="section-head">
+    <h2 id="summary-title">{{ report.framework.name }} {{ report.framework.version }}</h2>
+    <a class="button" href="/console/frameworks/{{ report.framework.key }}.csv" download>Download CSV</a>
+  </div>
+  <p>{{ report.framework.summary }} <a href="{{ report.framework.source }}" rel="noopener" target="_blank">About {{ report.framework.name }}</a></p>
+  <dl class="facts framework-counts">
+    {% for status in statuses %}
+    <div><dt>{{ status_labels[status] }}</dt><dd>{{ report.count(status) }}</dd></div>
+    {% endfor %}
+  </dl>
+  <p class="hint">The CSV has blank columns for applicability, justification and owner, so it can start your Statement of Applicability or control register. Annexa's evidence supports a control; it doesn't certify it.</p>
+</section>
+
+{% for group, results in report.groups %}
+<section class="sheet" aria-labelledby="group-{{ loop.index }}">
+  <h2 id="group-{{ loop.index }}">{{ group }}</h2>
+  <ul class="findings">
+    {% for r in results %}
+    <li class="finding finding-{{ 'not_applicable' if r.status.value in ('outside', 'not_applicable') else r.status.value }}">
+      <span class="state" data-state="{{ state_of[r.status.value] }}">{{ status_labels[r.status] }}</span>
+      <div>
+        <h3>{{ r.control.id }} {{ r.control.title }}</h3>
+        <p class="hint">{% if r.control.annexa %}{{ r.control.annexa }} {% endif %}{% if r.control.partial_only %}Annexa supports this control but can't cover all of it. {% endif %}{% if r.control.ai_act %}AI Act: {{ r.control.ai_act|join(", ") }}.{% endif %}</p>
+        {% if r.signals %}
+        <ul class="actions-list">
+          {% for s in r.signals %}<li><a href="{{ signal_links[s.signal] }}">{{ signal_labels[s.signal] }}</a>: {{ s.detail }}</li>{% endfor %}
+        </ul>
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% endblock %}

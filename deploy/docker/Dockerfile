@@ -33,6 +33,7 @@ ENV PATH="/app/.venv/bin:$PATH" \
     FORWARDED_ALLOW_IPS=127.0.0.1 \
     RULEPACK_PATH=/app/rulepacks/ai_act_2026.yaml \
     CATALOG_PATH=/app/catalog/ai_tools.yaml \
+    FRAMEWORKS_PATH=/app/catalog/frameworks.yaml \
     ANNEXA_EVALS_DIR=/app/evals
 
 RUN apt-get update \
