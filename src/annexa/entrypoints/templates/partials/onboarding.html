@@ -1,0 +1,33 @@
+<section class="onboarding" aria-labelledby="onboarding-title">
+  <div class="onboarding-head">
+    <h2 id="onboarding-title">Getting started</h2>
+    <p class="onboarding-progress"><span>{{ onboarding.completed }} of {{ onboarding.steps|length }} done</span>
+      <span class="meter" role="progressbar" aria-label="Getting started progress" aria-valuemin="0" aria-valuemax="{{ onboarding.steps|length }}" aria-valuenow="{{ onboarding.completed }}"><span style="width: {{ (onboarding.completed / onboarding.steps|length * 100)|round|int }}%"></span></span>
+    </p>
+  </div>
+  <ol class="steps">
+    {% for step in onboarding.steps %}
+    {% set is_current = step is sameas onboarding.current %}
+    <li class="step{% if step.done %} step-done{% elif is_current %} step-current{% endif %}"{% if is_current %} aria-current="step"{% endif %}>
+      <span class="step-marker" aria-hidden="true">{% if step.done %}✓{% else %}{{ loop.index }}{% endif %}</span>
+      <div>
+        <h3>{{ step.title }}{% if step.done %}<span class="visually-hidden">, done</span>{% endif %}</h3>
+        {% if not step.done %}
+        <p>{{ step.detail }}</p>
+        {% if step.blocked %}
+        <p class="hint">{{ step.blocked }}</p>
+        {% elif step.href and is_current %}
+        <a class="button" href="{{ step.href }}"{% if step.external %} target="_blank" rel="noopener"{% endif %}>{{ step.action }}</a>
+        {% elif step.href %}
+        <a href="{{ step.href }}"{% if step.external %} target="_blank" rel="noopener"{% endif %}>{{ step.action }}</a>
+        {% endif %}
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  <form method="post" action="/console/onboarding/hide" class="onboarding-hide">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" class="link-button">Hide this guide</button>
+  </form>
+</section>

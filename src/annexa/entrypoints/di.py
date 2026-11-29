@@ -168,6 +168,7 @@ class Container:
             self.token_settings,
             self.cipher,
             public_url=self.settings.public_url,
+            demo_email=self.settings.demo_login_email,
         )
         self.oidc = OidcService(
             lambda tenant: self.uow(tenant_id=tenant, bypass=tenant is None),

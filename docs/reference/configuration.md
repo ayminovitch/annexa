@@ -67,4 +67,5 @@ In production (`ENVIRONMENT=production`), Annexa refuses to start without `JWT_S
 | --- | --- |
 | `SENTRY_DSN` | Send errors to Sentry. Needs the `observability` extra. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Send traces over OTLP. Needs the `observability` extra. |
+| `DEMO_LOGIN_EMAIL` | E-mail of an auditor account that anyone can enter with one click from the sign-in page. For a [public demo](../operations.md#run-a-public-demo) only. |
 | `DASHBOARD_DEMO_ENABLED` | Serve the public sample dashboard at `/dashboard`. On by default outside production. |

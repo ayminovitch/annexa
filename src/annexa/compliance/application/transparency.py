@@ -45,6 +45,8 @@ class TransparencyRepository(Protocol):
 
     async def save(self, profile: TransparencyProfile) -> None: ...
 
+    async def answered_systems(self) -> set[SystemId]: ...
+
 
 class TransparencyUnitOfWork(UnitOfWork, Protocol):
     @property
@@ -113,6 +115,11 @@ class TransparencyService:
         async with self._uow_factory(actor) as uow:
             system, profile = await self._load(uow, actor, system_id)
         return TransparencyView(system=system, profile=profile, findings=assess_article_50(profile))
+
+    async def answered_systems(self, actor: Principal) -> set[SystemId]:
+        require(actor, Permission.SYSTEMS_READ)
+        async with self._uow_factory(actor) as uow:
+            return await uow.transparency.answered_systems()
 
     async def update(
         self,

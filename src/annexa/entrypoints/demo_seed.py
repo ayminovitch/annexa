@@ -2,6 +2,7 @@ import secrets
 from dataclasses import dataclass
 from datetime import timedelta
 
+from annexa.compliance.application.transparency import TransparencyAnswers
 from annexa.compliance.domain.incidents import IncidentSeverity
 from annexa.drift.application.service import CiEvent, CiEventKind
 from annexa.drift.domain.bom import BomComponent, BomSnapshot
@@ -14,6 +15,7 @@ DEMO_TENANT = "NordHR GmbH"
 OWNER_EMAIL = "owner@nordhr.example"
 OFFICER_EMAIL = "compliance@nordhr.example"
 ENGINEER_EMAIL = "engineer@nordhr.example"
+AUDITOR_EMAIL = "auditor@nordhr.example"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -108,6 +110,9 @@ async def seed_demo(container: Container, password: str | None = None) -> DemoSe
     await container.identity.create_user(
         owner, email=ENGINEER_EMAIL, role=Role.ENGINEER, password=chosen
     )
+    await container.identity.create_user(
+        owner, email=AUDITOR_EMAIL, role=Role.AUDITOR, password=chosen
+    )
     officer = await _principal(container, officer_user)
     tenant_id = boot.tenant.id
     now = container.clock.now()
@@ -152,6 +157,20 @@ async def seed_demo(container: Container, password: str | None = None) -> DemoSe
                     human_override=n % 7 == 0,
                     payload={"case": f"c-{n:04d}", "score": round(0.55 + (n % 9) / 20, 2)},
                 ),
+            )
+        if spec.name == "HR Policy Chatbot":
+            await container.transparency.update(
+                owner,
+                system.id,
+                TransparencyAnswers(
+                    interacts_with_people=True,
+                    disclosed_at_first_interaction=True,
+                    disclosure_text=(
+                        "Hi, I'm the NordHR policy assistant, an AI. I can answer questions "
+                        "about leave, expenses and benefits."
+                    ),
+                ),
+                expected_version=0,
             )
         if spec.name == "Candidate Screener":
             await container.drift.handle(

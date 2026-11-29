@@ -132,3 +132,28 @@ cosign verify ghcr.io/ayminovitch/annexa:0.3.1 \
   --certificate-identity-regexp "https://github.com/ayminovitch/annexa/.github/workflows/release.yml@.*" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
+
+## Run a public demo
+
+A public demo lets people explore Annexa without installing it. Visitors enter a sample organisation as an auditor with one click, so they can open every page and change nothing.
+
+Use a dedicated instance with its own database. Never turn this on for an instance with real data: anyone who finds it can read the demo organisation.
+
+1. Deploy as usual, with `ENVIRONMENT=production` and real secrets.
+2. Load the sample organisation:
+
+    ```bash
+    annexa-admin seed-demo
+    ```
+
+    Don't share the printed password. The demo works without it.
+
+3. Turn on the one-click entry and restart:
+
+    ```bash
+    DEMO_LOGIN_EMAIL=auditor@nordhr.example
+    ```
+
+The sign-in page now offers **Explore the demo**. Annexa only allows this for an active account with the auditor role, and refuses password and two-step sign-in changes on it, so visitors can't take the account over or lock others out. Each entry is recorded in the audit log as `auth.demo_login` and counts towards the sign-in rate limit.
+
+Because the auditor can't change data, the demo needs no nightly reset. Set `DASHBOARD_DEMO_ENABLED=true` as well if you want the public sample dashboard at `/dashboard`.

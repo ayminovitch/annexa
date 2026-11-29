@@ -39,13 +39,14 @@ curl http://localhost:8000/health/ready
 docker compose exec api annexa-admin seed-demo
 ```
 
-The command creates *Demo GmbH* with four AI systems, some evidence, a drift event and an open incident, then prints three accounts and their password:
+The command creates *NordHR GmbH* with four AI systems, signed evidence, Article 50 answers for its chatbot, a drift event and an open incident, then prints the accounts and their shared password:
 
 | Account | Role | Use it to |
 | --- | --- | --- |
 | Owner | `owner` | See everything, including settings and members. |
 | Compliance officer | `compliance_officer` | Review and approve classifications. |
 | Engineer | `engineer` | Add systems and send evidence. |
+| Auditor | `auditor` | Look at everything without changing anything. |
 
 Pass `--password` to choose the password instead of getting a random one.
 

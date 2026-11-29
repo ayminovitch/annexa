@@ -28,6 +28,7 @@ from annexa.compliance.domain.transparency import (
     check_disclosure,
 )
 from annexa.entrypoints import dashboard_view
+from annexa.entrypoints import onboarding as onboarding_flow
 from annexa.entrypoints.dashboard_view import RegisterEntry
 from annexa.entrypoints.di import Container
 from annexa.entrypoints.http.console_support import (
@@ -146,6 +147,15 @@ async def login(
             {"next": target, "mfa_token": result.mfa_token},
         )
     return _signed_in(container, target, result.tokens)
+
+
+@router.post("/demo", dependencies=[Csrf])
+async def demo_login(request: Request, container: ContainerDep) -> Response:
+    await enforce_rate_limit(
+        container, f"login:{client_ip(request)}", container.settings.rate_limit_login_per_minute
+    )
+    tokens = await container.auth.demo_sign_in()
+    return _signed_in(container, "/console", tokens)
 
 
 @router.post("/login/mfa", dependencies=[Csrf])
@@ -275,6 +285,21 @@ async def overview(
     ]
     today = now.date()
     rows = dashboard_view.build_system_rows(entries, container.rulepack, today)
+    onboarding = None
+    if request.cookies.get(onboarding_flow.HIDE_COOKIE) != "hidden" and state is None:
+        members = (
+            len(await container.identity.list_users(principal, limit=2, offset=0))
+            if principal.can(Permission.USERS_MANAGE)
+            else None
+        )
+        flow = onboarding_flow.build_onboarding(
+            principal,
+            page.items,
+            answered=await container.transparency.answered_systems(principal),
+            has_evidence=any(last.values()),
+            member_count=members,
+        )
+        onboarding = None if flow.finished else flow
     counts: dict[str, int] = {}
     for s in page.items:
         counts[s.state.value] = counts.get(s.state.value, 0) + 1
@@ -292,6 +317,7 @@ async def overview(
             "needs_review": sum(1 for r in rows if r.state == "stale"),
             "rulepack_version": container.rulepack.version,
             "counts": counts,
+            "onboarding": onboarding,
             "total": page.total,
             "state_filter": state.value if state else None,
             "states": list(SystemState),
@@ -299,6 +325,21 @@ async def overview(
         principal=principal,
         active="/console",
     )
+
+
+@router.post("/onboarding/hide", dependencies=[Csrf])
+async def hide_onboarding(principal: ConsolePrincipal, container: ContainerDep) -> Response:
+    response = redirect("/console")
+    response.set_cookie(
+        onboarding_flow.HIDE_COOKIE,
+        "hidden",
+        max_age=365 * 24 * 3600,
+        httponly=True,
+        secure=_secure(container),
+        samesite="lax",
+        path="/console",
+    )
+    return response
 
 
 @router.post("/systems", dependencies=[Csrf])

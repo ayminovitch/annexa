@@ -5,6 +5,16 @@
     select.addEventListener("change", () => select.form.requestSubmit());
   });
 
+  document.querySelectorAll("button[data-example-name]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const form = button.closest("form");
+      form.querySelector("[name=name]").value = button.dataset.exampleName;
+      const description = form.querySelector("[name=description]");
+      description.value = button.dataset.exampleDescription;
+      description.focus();
+    });
+  });
+
   document.querySelectorAll("button[data-copy]").forEach((button) => {
     button.addEventListener("click", async () => {
       try {

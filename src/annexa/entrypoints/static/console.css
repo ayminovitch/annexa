@@ -197,3 +197,35 @@ form.filter + .register-scroll, form.filter + .empty, form.filter + div { margin
 .notices { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; }
 .notices blockquote { margin: 0.3rem 0; padding: 0.6rem 0.9rem; border-left: 4px solid var(--signal); background: var(--paper); font-size: var(--step-0); }
 @media (max-width: 47.99rem) { .finding { grid-template-columns: 1fr; gap: 0.4rem; } }
+
+a.button { display: inline-block; font: 700 var(--step-0)/1 var(--display); color: var(--paper); background: var(--ink);
+  border: 2px solid var(--ink); border-radius: 2px; padding: 0.7rem 1.1rem; text-decoration: none; }
+a.button:hover { background: #243559; border-color: #243559; }
+a.button:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+
+.onboarding { margin: 0.5rem 0 2rem; padding: 1.5rem 1.5rem 1.25rem; background: var(--sheet);
+  border: 1px solid var(--rule); border-top: 4px solid var(--signal); }
+.onboarding-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.5rem 1.5rem; }
+.onboarding-head h2 { margin: 0; }
+.onboarding-progress { margin: 0; display: flex; align-items: center; gap: 0.75rem; color: var(--ink-soft); }
+.meter { display: inline-block; width: 8rem; height: 0.5rem; background: var(--rule); border-radius: 1px; overflow: hidden; }
+.meter > span { display: block; height: 100%; background: var(--ink); }
+.steps { list-style: none; margin: 1.25rem 0 0; padding: 0; display: grid; gap: 0; counter-reset: none; }
+.step { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 0.9rem; padding: 0.8rem 0; border-top: 1px solid var(--rule); }
+.step:first-child { border-top: 0; }
+.step h3 { margin: 0.15rem 0 0; font: 700 var(--step-0)/1.35 var(--display); }
+.step p { margin: 0.3rem 0 0; max-width: 62ch; }
+.step .button, .step > div > a { margin-top: 0.6rem; }
+.step-marker { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%;
+  border: 2px solid var(--ink-soft); font: 700 0.95rem/1 var(--display); color: var(--ink-soft); }
+.step-current .step-marker { border-color: var(--ink); background: var(--signal); color: var(--ink); }
+.step-done .step-marker { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.step-done h3 { font-weight: 500; color: var(--ink-soft); }
+.onboarding-hide { margin-top: 0.75rem; text-align: right; }
+@media (prefers-reduced-motion: no-preference) { .meter > span { transition: width 300ms ease-out; } }
+
+.demo-entry { padding: 1.25rem 1.25rem 1.4rem; margin-bottom: 1.75rem; background: var(--sheet);
+  border: 1px solid var(--rule); border-top: 4px solid var(--signal); }
+.demo-entry p { margin: 0 0 1rem; }
+.demo-entry h1 { margin-bottom: 0.6rem; }
+.gate-card .demo-or { font: 700 var(--step-1)/1.2 var(--display); margin: 0 0 0.75rem; }

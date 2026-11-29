@@ -11,9 +11,16 @@ All notable changes to this project are documented here. The format follows [Kee
 - The console's system page offers every draft as Word, PDF or Markdown.
 - Article 50 toolkit: a transparency questionnaire per system with duty-by-duty findings, disclosure wording in four languages, a chatbot disclosure checker and a C2PA and IPTC marking inspector for generated files. API: `GET` and `PUT /systems/{id}/transparency`, `GET /systems/{id}/transparency/notices`, `POST /transparency/check-disclosure` and `POST /transparency/inspect-media`. Answers are versioned, audited and included in the organisation export.
 - `evals/datasets/transparency_cases.yaml` with 18 cases for conversational systems.
+- A documentation site built with MkDocs Material and published to GitHub Pages: quickstart, a first-system walk-through, guides for compliance officers, engineers and auditors, an Article 50 guide, and API, command-line, roles and configuration references.
+- `annexa-admin openapi` writes the API's OpenAPI document.
+- A guided first run on the console's register page that tracks six steps from the first system to inviting the team, links to the next one, and can be hidden.
+- A one-click public demo: with `DEMO_LOGIN_EMAIL` set to an auditor account, the sign-in page offers **Explore the demo**. The demo account can't change its password or two-step sign-in.
+- `seed-demo` adds an auditor account and Article 50 answers for the sample chatbot.
 
 ### Changed
 
+- The register's heading says there are no deadlines yet, instead of none upcoming, until a classification is approved.
+- The README no longer describes webhook notifications as signed; they carry `X-Annexa-Event` and `Idempotency-Key` headers.
 - Screening treats chatbots, voice agents and other conversational systems as at least Article 50(1) transparency risk, in both the LLM prompt and the keyword patterns. With `google/gemini-2.5-flash`: 18/18 on the new set, 20/20 on the held-out set and 56/60 on the regression set, with no under-classification on any of them.
 
 ## [0.3.1] - 2026-11-28

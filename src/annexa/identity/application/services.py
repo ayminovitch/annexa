@@ -123,6 +123,7 @@ class AuthService:
         *,
         public_url: str,
         refresh_days: int = 30,
+        demo_email: str | None = None,
     ) -> None:
         self._uow_factory = uow_factory
         self._clock = clock
@@ -130,6 +131,15 @@ class AuthService:
         self._cipher = cipher
         self._public_url = public_url.rstrip("/")
         self._refresh_ttl = timedelta(days=refresh_days)
+        self._demo_email = normalise_email(demo_email) if demo_email else None
+
+    @property
+    def demo_available(self) -> bool:
+        return self._demo_email is not None
+
+    def _refuse_demo_account(self, user: User) -> None:
+        if self._demo_email is not None and user.email == self._demo_email:
+            raise PermissionDeniedError("The shared demo account can't be changed.")
 
     async def login(self, email: str, password: str) -> LoginResult:
         try:
@@ -233,7 +243,7 @@ class AuthService:
                 expires_at=now + self._refresh_ttl,
                 created_at=now,
             )
-            if action == "auth.login":
+            if action in ("auth.login", "auth.demo_login"):
                 await uow.audit.record(
                     AuditEvent(
                         tenant_id=user.tenant_id,
@@ -249,6 +259,15 @@ class AuthService:
             refresh_token=refresh,
             expires_in=access.expires_in,
         )
+
+    async def demo_sign_in(self) -> TokenPair:
+        if self._demo_email is None:
+            raise AuthenticationError("The demo is not available on this instance.")
+        async with self._uow_factory(None) as uow:
+            user = await uow.users.get_by_email(self._demo_email)
+        if user is None or not user.is_active or user.role != Role.AUDITOR:
+            raise AuthenticationError("The demo is not available on this instance.")
+        return await self._issue(user, "auth.demo_login")
 
     async def issue_for_user(self, user: User) -> TokenPair:
         return await self._issue(user, "auth.login")
@@ -362,6 +381,7 @@ class AuthService:
             user = await uow.users.get(actor.user_id)
             if user is None:
                 raise NotFoundError("User not found.")
+            self._refuse_demo_account(user)
             found = await uow.users.get_credentials(user.email)
             if found is None or not verify_secret(found[1], current):
                 raise AuthenticationError("Current password is wrong.")
@@ -393,6 +413,7 @@ class AuthService:
             user = await uow.users.get(actor.user_id)
             if user is None:
                 raise NotFoundError("User not found.")
+            self._refuse_demo_account(user)
             if user.mfa_enabled:
                 raise ConflictError("MFA is already enabled. Disable it first.")
             await uow.users.set_mfa(

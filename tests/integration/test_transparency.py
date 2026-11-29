@@ -213,3 +213,25 @@ async def test_console_transparency_workflow(
 
     overview = (await client.get(detail_url, headers=HTML)).text
     assert "duties need action." in overview
+
+
+async def test_console_guides_a_new_organisation(
+    client: AsyncClient, make_org: Callable[[str], Awaitable[Org]]
+) -> None:
+    await make_org("Acme")
+    token = await sign_in(client, "owner@acme.test")
+
+    first = (await client.get("/console", headers=HTML)).text
+    assert "Getting started" in first and "0 of 6 done" in first
+    assert "Fill in an example" in first
+
+    await client.post(
+        "/console/systems",
+        data={"csrf": token, "name": "Ava", "description": "Chat assistant for customers."},
+    )
+    second = (await client.get("/console", headers=HTML)).text
+    assert "1 of 6 done" in second and "Open the system" in second
+
+    hidden = await client.post("/console/onboarding/hide", data={"csrf": token})
+    assert hidden.status_code == 303
+    assert "Getting started" not in (await client.get("/console", headers=HTML)).text

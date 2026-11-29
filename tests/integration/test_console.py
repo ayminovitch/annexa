@@ -1,9 +1,10 @@
 import re
 from collections.abc import Awaitable, Callable
 
+import pytest
 from httpx import AsyncClient
 
-from annexa.entrypoints.demo_seed import OFFICER_EMAIL, seed_demo
+from annexa.entrypoints.demo_seed import AUDITOR_EMAIL, OFFICER_EMAIL, seed_demo
 from annexa.entrypoints.di import Container
 from tests.integration.conftest import PASSWORD, Org
 
@@ -246,3 +247,42 @@ async def test_seed_demo_populates_a_tenant(client: AsyncClient, container: Cont
     assert "Internal Email Summarizer" in reviews
     incidents = (await client.get("/console/incidents", headers=HTML)).text
     assert "Qualified applicants filtered out" in incidents
+
+
+async def test_public_demo_signs_visitors_in_as_the_auditor(
+    client: AsyncClient, container: Container, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    login = (await client.get("/console/login", headers=HTML)).text
+    assert "Explore the demo" not in login
+    token = client.cookies.get("annexa_csrf") or ""
+    refused = await client.post("/console/demo", data={"csrf": token})
+    assert refused.status_code in (401, 303)
+    assert "annexa_session" not in refused.cookies
+
+    await seed_demo(container, "demo-password-2026")
+    monkeypatch.setattr(container.auth, "_demo_email", AUDITOR_EMAIL)
+    login = (await client.get("/console/login", headers=HTML)).text
+    assert "Explore the demo" in login
+    entered = await client.post("/console/demo", data={"csrf": token})
+    assert entered.status_code == 303
+    overview = (await client.get("/console", headers=HTML)).text
+    assert "Candidate Screener" in overview and 'class="who">auditor' in overview
+    assert "Getting started" not in overview
+    assert "Add a system" not in overview
+    chatbot = next(
+        line for line in overview.splitlines() if "HR Policy Chatbot" in line and "href" in line
+    )
+    href = chatbot.split('href="')[1].split('"')[0]
+    page = (await client.get(f"{href}/transparency", headers=HTML)).text
+    assert "Action needed" in page
+
+    session_token = client.cookies.get("annexa_csrf") or ""
+    mfa = await client.post(
+        "/console/settings/mfa/setup", data={"csrf": session_token}, headers=HTML
+    )
+    assert mfa.status_code == 403
+    assert "can&#39;t be changed" in mfa.text or "can't be changed" in mfa.text
+
+    monkeypatch.setattr(container.auth, "_demo_email", OFFICER_EMAIL)
+    escalation = await client.post("/console/demo", data={"csrf": session_token})
+    assert escalation.status_code != 303

@@ -199,6 +199,7 @@ class ConsoleRenderer:
                 "principal": principal,
                 "flash": read_flash(container, request),
                 "can": (lambda p: principal is not None and principal.can(Permission(p))),
+                "demo_login": container.auth.demo_available,
             },
             status_code=status_code,
         )

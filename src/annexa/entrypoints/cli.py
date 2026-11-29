@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from annexa.assessment.application.keyword_classifier import KeywordClassifier
 from annexa.entrypoints.demo_seed import (
+    AUDITOR_EMAIL,
     DEMO_TENANT,
     ENGINEER_EMAIL,
     OFFICER_EMAIL,
@@ -125,7 +126,10 @@ def seed_demo_command(
     result = _run(lambda c: seed_demo(c, password))
     typer.echo(f"Organisation:  {DEMO_TENANT} ({result.tenant_id})")
     typer.echo(f"Systems:       {result.systems}")
-    typer.echo(f"Sign in at /console as {OWNER_EMAIL}, {OFFICER_EMAIL} or {ENGINEER_EMAIL}")
+    typer.echo(
+        f"Sign in at /console as {OWNER_EMAIL}, {OFFICER_EMAIL}, {ENGINEER_EMAIL} "
+        f"or {AUDITOR_EMAIL}"
+    )
     typer.echo(f"Password:      {result.password}")
 
 

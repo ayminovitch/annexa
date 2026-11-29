@@ -2,7 +2,19 @@
 {% block title %}Sign in{% endblock %}
 {% block content %}
 <section class="gate-card" aria-labelledby="login-title">
+  {% if demo_login %}
+  <div class="demo-entry">
+    <h1 id="login-title">Try Annexa</h1>
+    <p>Explore a sample organisation, NordHR GmbH, with four AI systems, signed evidence and an open incident. You'll see it as an auditor, so you can look at everything and change nothing.</p>
+    <form method="post" action="/console/demo">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit">Explore the demo</button>
+    </form>
+  </div>
+  <h2 class="demo-or">Or sign in</h2>
+  {% else %}
   <h1 id="login-title">Sign in</h1>
+  {% endif %}
   {% if error %}<p class="field-error" role="alert">{{ error }}</p>{% endif %}
   <form method="post" action="/console/login" class="stack">
     <input type="hidden" name="csrf" value="{{ csrf }}">

@@ -189,6 +189,14 @@ class SqlAlchemyTransparencyRepository(TenantScoped, TransparencyRepository):
         row = result.scalar_one_or_none()
         return _profile(row) if row is not None else None
 
+    async def answered_systems(self) -> set[SystemId]:
+        result = await self._session.execute(
+            self._scope(
+                select(TransparencyProfileModel.system_id), TransparencyProfileModel.tenant_id
+            )
+        )
+        return {SystemId(row) for row in result.scalars()}
+
     async def save(self, profile: TransparencyProfile) -> None:
         values = {
             "tenant_id": profile.tenant_id,

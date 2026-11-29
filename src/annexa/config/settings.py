@@ -80,6 +80,7 @@ class Settings(BaseSettings):
     rate_limit_llm_per_minute: int = 30
 
     dashboard_demo_enabled: bool | None = None
+    demo_login_email: str | None = None
     mcp_scan_root: Path | None = None
     rulepack_path: Path = Path(__file__).resolve().parents[3] / "rulepacks" / "ai_act_2026.yaml"
 

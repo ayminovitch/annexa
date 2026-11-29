@@ -9,7 +9,7 @@ docker compose exec api annexa-admin --help
 | Command | What it does |
 | --- | --- |
 | `bootstrap --tenant NAME --email EMAIL` | Create an organisation and its owner. Prompts for the password, and prints the organisation id and the CI webhook secret once. |
-| `seed-demo [--password PASSWORD]` | Create *Demo GmbH* with sample systems, evidence, a drift event and an incident, and print the sign-in details. |
+| `seed-demo [--password PASSWORD]` | Create *NordHR GmbH* with sample systems, evidence, Article 50 answers, a drift event and an incident, and print the sign-in details. |
 | `db-init` | Create the pgvector extension and the restricted application database role. Needed once on a new database you manage yourself. |
 | `ingest-act [--source PATH_OR_URL]` | Download the AI Act, split it by article, embed it and store it for Ask the Act. Pass a saved HTML file if EUR-Lex blocks the download. |
 | `eval [--llm] [--dataset PATH]` | Run a classification test set and print accuracy, under-classifications and misses. Exits 1 below the threshold. |

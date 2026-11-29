@@ -13,10 +13,15 @@
     {{ needs_review }} {{ "system needs" if needs_review == 1 else "systems need" }} re-review because {{ "its" if needs_review == 1 else "their" }} AI components changed.
     {% endif %}
   </p>
+  {% elif not systems|selectattr("state", "in", ["approved", "stale"])|list %}
+  <h1 id="hero-title">No deadlines yet.</h1>
+  <p>Deadlines appear here once a system has been screened and its classification approved.</p>
   {% else %}
   <h1 id="hero-title">No upcoming deadlines for your systems.</h1>
   {% endif %}
 </section>
+
+{% if onboarding %}{% include "partials/onboarding.html" %}{% endif %}
 
 {% include "partials/ruler.html" %}
 
@@ -57,8 +62,14 @@
     <div class="field wide">
       <label for="description">What it does, who uses it and on whom</label>
       <textarea id="description" name="description" required rows="4" maxlength="4000"></textarea>
+      <p class="hint">Say what it decides or produces, who uses it, who is affected, and whether a person checks the result.</p>
     </div>
-    <div class="actions"><button type="submit">Add to register</button></div>
+    <div class="actions">
+      <button type="submit">Add to register</button>
+      {% if not systems and not state_filter %}
+      <button type="button" class="link-button" data-example-name="Support assistant" data-example-description="Chat assistant on our website that answers customers' questions about orders and returns, and hands the conversation to a human agent on request.">Fill in an example</button>
+      {% endif %}
+    </div>
   </form>
 </section>
 {% endif %}
