@@ -41,6 +41,7 @@ KNOWN_EVENTS = frozenset(
         "incident.opened",
         "supplier.responded",
         "monitoring.alert",
+        "regulation.changed",
     }
 )
 
@@ -74,6 +75,11 @@ class NotificationSender(Protocol):
 class OutboxUnitOfWork(UnitOfWork, Protocol):
     @property
     def outbox(self) -> OutboxRepository: ...
+
+
+class BroadcastUnitOfWork(OutboxUnitOfWork, Protocol):
+    @property
+    def notification_targets(self) -> NotificationTargetRepository: ...
 
 
 class TargetsUnitOfWork(UnitOfWork, Protocol):
@@ -123,6 +129,35 @@ class OutboxEventPublisher(EventPublisher):
                     created_at=now,
                 )
             )
+
+
+async def broadcast(
+    uow_factory: Callable[[], BroadcastUnitOfWork],
+    clock: Clock,
+    event_type: str,
+    payload: dict[str, Any],
+) -> int:
+    now = clock.now()
+    queued = 0
+    async with uow_factory() as uow:
+        for target in await uow.notification_targets.list_all():
+            if not target.wants(event_type):
+                continue
+            await uow.outbox.add(
+                OutboxMessage(
+                    id=OutboxId(generate_uuid()),
+                    tenant_id=target.tenant_id,
+                    event_type=event_type,
+                    channel=target.channel,
+                    recipient=target.destination,
+                    payload=payload,
+                    next_attempt_at=now,
+                    created_at=now,
+                )
+            )
+            queued += 1
+        await uow.commit()
+    return queued
 
 
 class OutboxRelayService:

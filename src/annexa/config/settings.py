@@ -89,6 +89,10 @@ class Settings(BaseSettings):
     c2pa_tsa_url: str | None = None
     catalog_path: Path = Path(__file__).resolve().parents[3] / "catalog" / "ai_tools.yaml"
     frameworks_path: Path = Path(__file__).resolve().parents[3] / "catalog" / "frameworks.yaml"
+    regulation_sources_path: Path = (
+        Path(__file__).resolve().parents[3] / "catalog" / "regulation_sources.yaml"
+    )
+    regulation_watch_enabled: bool = True
 
     trusted_hosts: list[str] = ["*"]
 

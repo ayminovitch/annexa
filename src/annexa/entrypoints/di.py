@@ -34,6 +34,7 @@ from annexa.identity.infrastructure.orm import FernetSecretCipher
 from annexa.notifications.application.outbox import (
     NotificationTargetService,
     OutboxRelayService,
+    broadcast,
 )
 from annexa.notifications.infrastructure.senders import (
     ChannelRouter,
@@ -42,7 +43,9 @@ from annexa.notifications.infrastructure.senders import (
     SmtpNotificationSender,
 )
 from annexa.regulation.application.services import RegulationService
+from annexa.regulation.application.watch import RegulationWatchService
 from annexa.regulation.infrastructure.orm import EMBEDDING_DIMENSIONS
+from annexa.regulation.infrastructure.watch import HttpPageFetcher, load_watch_sources
 from annexa.rules.application.engine import load_rulepack
 from annexa.rules.domain.models import RulePack
 from annexa.shared.application.llm import EmbeddingProvider, LLMProvider
@@ -263,6 +266,15 @@ class Container:
             self.models.llm,
             version=self.settings.regulation_version,
             top_k=self.settings.rag_top_k,
+        )
+        self.regulation_watch = RegulationWatchService(
+            lambda: self.uow(bypass=True),
+            HttpPageFetcher(),
+            load_watch_sources(self.settings.regulation_sources_path),
+            self.clock,
+            lambda event, payload: broadcast(
+                lambda: self.uow(bypass=True), self.clock, event, payload
+            ),
         )
         self.drift = DriftService(
             lambda tenant: self.uow(tenant_id=tenant),

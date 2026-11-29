@@ -4,7 +4,7 @@ import io
 import json
 import uuid
 from collections.abc import AsyncIterator
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Any
 
 import segno
@@ -103,6 +103,7 @@ templates.env.globals.update(
 )
 render = ConsoleRenderer(templates)
 router = APIRouter(prefix="/console", include_in_schema=False)
+RECENT_CHANGES = timedelta(days=14)
 
 STALE_AFTER_DAYS = 30
 FieldStr = Annotated[str, Form()]
@@ -329,11 +330,14 @@ async def overview(
     counts: dict[str, int] = {}
     for s in page.items:
         counts[s.state.value] = counts.get(s.state.value, 0) + 1
+    _, regulation_changes = await container.regulation_watch.overview(principal, limit=5)
+    recent_changes = [c for c in regulation_changes if c.detected_at >= now - RECENT_CHANGES]
     return render.page(
         request,
         container,
         "console/overview.html",
         {
+            "regulation_changes": recent_changes,
             "systems": rows,
             "milestones": dashboard_view.build_milestones(container.rulepack, today),
             "today_label": dashboard_view.format_day(today),
@@ -1202,6 +1206,20 @@ async def frameworks_page(
 async def framework_csv(key: str, principal: ConsolePrincipal, container: ContainerDep) -> Response:
     report = await container.frameworks.report(principal, key)
     return report_csv(report, f"{container.clock.now():%Y%m%d}")
+
+
+@router.get("/regulation-watch", response_class=HTMLResponse)
+async def regulation_watch_page(
+    request: Request, principal: ConsolePrincipal, container: ContainerDep
+) -> Response:
+    sources, changes = await container.regulation_watch.overview(principal)
+    return render.page(
+        request,
+        container,
+        "console/regulation_watch.html",
+        {"sources": sources, "changes": changes},
+        principal=principal,
+    )
 
 
 @router.get("/incidents", response_class=HTMLResponse)

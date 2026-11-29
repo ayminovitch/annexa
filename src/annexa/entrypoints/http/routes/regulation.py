@@ -1,5 +1,6 @@
 import json
 from collections.abc import AsyncIterator
+from datetime import datetime
 from typing import Annotated
 
 import structlog
@@ -80,3 +81,65 @@ async def search_regulation(
         )
         for h in hits
     ]
+
+
+class WatchSourceOut(BaseModel):
+    key: str
+    name: str
+    url: str
+    description: str
+    checked_at: datetime | None
+    changed_at: datetime | None
+    last_error: str | None
+
+
+class WatchChangeOut(BaseModel):
+    source: str
+    name: str
+    url: str
+    detected_at: datetime
+    added: list[str]
+    removed: list[str]
+
+
+class WatchOut(BaseModel):
+    sources: list[WatchSourceOut]
+    changes: list[WatchChangeOut]
+
+
+@router.get(
+    "/regulation/watch",
+    response_model=WatchOut,
+    description="The AI Act sources Annexa watches, when each was last checked, and what changed.",
+)
+async def regulation_watch(
+    principal: PrincipalDep,
+    container: ContainerDep,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> WatchOut:
+    statuses, changes = await container.regulation_watch.overview(principal, limit)
+    return WatchOut(
+        sources=[
+            WatchSourceOut(
+                key=s.source.key,
+                name=s.source.name,
+                url=s.source.url,
+                description=s.source.description,
+                checked_at=s.snapshot.checked_at if s.snapshot else None,
+                changed_at=s.snapshot.changed_at if s.snapshot else None,
+                last_error=s.snapshot.last_error if s.snapshot else None,
+            )
+            for s in statuses
+        ],
+        changes=[
+            WatchChangeOut(
+                source=c.source_key,
+                name=c.source_name,
+                url=c.url,
+                detected_at=c.detected_at,
+                added=list(c.added),
+                removed=list(c.removed),
+            )
+            for c in changes
+        ],
+    )

@@ -39,6 +39,7 @@ from annexa.notifications.infrastructure.orm import (
     SqlAlchemyOutboxRepository,
 )
 from annexa.regulation.infrastructure.orm import SqlAlchemyChunkRepository
+from annexa.regulation.infrastructure.watch import SqlAlchemyWatchRepository
 from annexa.shared.domain.ids import TenantId
 from annexa.shared.domain.time import Clock
 from annexa.shared.infrastructure.audit import SqlAlchemyAuditLog
@@ -75,6 +76,7 @@ class AppUnitOfWork(SqlAlchemyUnitOfWork):
         self.baselines = SqlAlchemyBaselineStore(s, t, self._clock)
         self.deliveries = SqlAlchemyDeliveryLog(s, self._clock)
         self.chunks = SqlAlchemyChunkRepository(s)
+        self.regulation_watch = SqlAlchemyWatchRepository(s)
         self.audit = SqlAlchemyAuditLog(s, t, self._clock)
         self.auth_tokens = SqlAlchemyAuthTokenRepository(s, t)
         self.oidc_configs = SqlAlchemyOidcConfigRepository(s)

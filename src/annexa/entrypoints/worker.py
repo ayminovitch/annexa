@@ -48,6 +48,10 @@ celery_app.conf.update(
             "task": "annexa.monitoring.check",
             "schedule": 86400.0,
         },
+        "watch-regulation": {
+            "task": "annexa.regulation.watch",
+            "schedule": 86400.0,
+        },
         "apply-retention": {
             "task": "annexa.retention.apply",
             "schedule": 86400.0,
@@ -167,3 +171,17 @@ def check_monitoring_task() -> dict[str, int]:
     loop, container = _ensure_runtime()
     summary = loop.run_until_complete(container.monitoring.check_all())
     return {"checked": summary.checked, "alerted": summary.alerted}
+
+
+@celery_app.task(name="annexa.regulation.watch")
+def watch_regulation_task() -> dict[str, int]:
+    loop, container = _ensure_runtime()
+    if not container.settings.regulation_watch_enabled:
+        return {"checked": 0, "changed": 0, "failed": 0, "notified": 0}
+    summary = loop.run_until_complete(container.regulation_watch.check_all())
+    return {
+        "checked": summary.checked,
+        "changed": summary.changed,
+        "failed": summary.failed,
+        "notified": summary.notified,
+    }

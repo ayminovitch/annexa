@@ -15,6 +15,7 @@ docker compose exec api annexa-admin --help
 | `eval [--llm] [--dataset PATH]` | Run a classification test set and print accuracy, under-classifications and misses. Exits 1 below the threshold. |
 | `doctor` | Check the database, Redis, language model, embeddings and regulation index live. |
 | `openapi [--output PATH]` | Write the HTTP API's OpenAPI document as JSON. |
+| `watch-regulation` | Check the watched AI Act sources now and queue `regulation.changed` notifications for any that changed. |
 | `verify-pack PATH [--server URL] [--public-key KEY]` | Check an audit pack offline: file digests, the manifest signature and the evidence chain with its signed checkpoints. With `--server` or `--public-key`, also check that the pack was signed with a trusted key. Exits 1 if anything fails. |
 | `c2pa-test-certificate [--organisation NAME] [--directory DIR]` | Write a self-issued C2PA certificate chain and key for trying content credentials, and print the settings to use. Not trusted by verifiers; use a real certificate in production. |
 

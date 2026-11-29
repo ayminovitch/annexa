@@ -317,3 +317,6 @@ a.button:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; 
 .mon-groups { margin-top: 0; border-collapse: collapse; min-width: 20rem; }
 .mon-groups th, .mon-groups td { text-align: left; padding: 0.4rem 1.5rem 0.4rem 0; border-bottom: 1px solid var(--rule); }
 .hint-list { margin: 0.5rem 0 1rem; padding-left: 1.2rem; display: grid; gap: 0.35rem; max-width: 70ch; } .radios { border: 0; padding: 0; margin: 0.5rem 0; display: grid; gap: 0.35rem; } .radios legend { font-weight: 700; padding: 0; margin-bottom: 0.25rem; }
+.regulation-notice { border-left-color: var(--signal); max-width: none; }
+.watch-changes .when { font-weight: 700; white-space: nowrap; }
+.actions-list.removed li { color: var(--ink-soft); text-decoration: line-through; }

@@ -5,7 +5,7 @@
 | Service | Role | Database role |
 | --- | --- | --- |
 | `api` | FastAPI app and web console (`uvicorn`, `WEB_CONCURRENCY` workers) | `annexa_app` |
-| `worker` | Celery worker: outbox delivery, ledger checkpoints, retention, housekeeping | `annexa_app` |
+| `worker` | Celery worker: outbox delivery, ledger checkpoints, monitoring checks, regulation watch, retention, housekeeping | `annexa_app` |
 | `beat` | Celery scheduler, exactly one instance | none |
 | `migrate` | `annexa-admin db-init` and `alembic upgrade head` before each release | owner |
 | `postgres` | PostgreSQL 16 or 17 with pgvector | |

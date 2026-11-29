@@ -1,0 +1,48 @@
+{% extends "console/base.html" %}
+{% block title %}Regulation watch{% endblock %}
+{% block section %}Regulation watch{% endblock %}
+{% block content %}
+<section class="hero compact" aria-labelledby="watch-title">
+  <h1 id="watch-title">Changes to the rules, as they happen.</h1>
+  <p>Annexa checks the AI Act's official sources once a day: the Act and its amendments, the Commission's guidelines and FAQs, and progress on harmonised standards. When a page changes, the lines that changed show up here, and organisations that subscribe to <code>regulation.changed</code> get a notification.</p>
+</section>
+
+<section class="sheet" aria-labelledby="changes-title">
+  <h2 id="changes-title">Recent changes</h2>
+  {% if changes %}
+  <ul class="findings watch-changes">
+    {% for c in changes %}
+    <li class="finding">
+      <span class="when">{{ c.detected_at.strftime("%-d %b %Y") }}</span>
+      <div>
+        <h3><a href="{{ c.url }}" rel="noopener" target="_blank">{{ c.source_name }}</a></h3>
+        {% if c.added %}<p class="hint">New or changed:</p><ul class="actions-list">{% for line in c.added[:8] %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+        {% if c.removed %}<p class="hint">No longer on the page:</p><ul class="actions-list removed">{% for line in c.removed[:8] %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">No changes detected yet. The first check records how each page looks today; later checks compare against it.</p>
+  {% endif %}
+</section>
+
+<section class="sheet" aria-labelledby="sources-title">
+  <h2 id="sources-title">Watched sources</h2>
+  <div class="table-scroll">
+  <table class="plain">
+    <thead><tr><th scope="col">Source</th><th scope="col">Last checked</th><th scope="col">Last changed</th></tr></thead>
+    <tbody>
+      {% for s in sources %}
+      <tr>
+        <td><a href="{{ s.source.url }}" rel="noopener" target="_blank">{{ s.source.name }}</a><span class="hint">{{ s.source.description }}</span></td>
+        <td class="nowrap">{% if s.snapshot %}{{ s.snapshot.checked_at.strftime("%-d %b %Y") }}{% if s.snapshot.last_error %}<span class="hint">Couldn't read the page: {{ s.snapshot.last_error }}</span>{% endif %}{% else %}Not yet{% endif %}</td>
+        <td class="nowrap">{% if s.snapshot %}{{ s.snapshot.changed_at.strftime("%-d %b %Y") }}{% else %}–{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="hint">A change on a page doesn't always change your obligations. Read the source, and when the Act itself is amended, ask an administrator to update the rule pack and run <code>annexa-admin ingest-act</code> so Ask the Act uses the new text.</p>
+</section>
+{% endblock %}

@@ -27,6 +27,7 @@ EVENT_TITLES = {
     "incident.opened": "Serious incident opened",
     "supplier.responded": "Supplier answered the AI questionnaire",
     "monitoring.alert": "Post-market monitoring alert",
+    "regulation.changed": "An AI Act source changed",
 }
 
 
@@ -38,6 +39,11 @@ def summarise(message: OutboxMessage) -> str:
             "If it wasn't you, ignore this e-mail."
         )
     title = EVENT_TITLES.get(message.event_type, message.event_type)
+    if message.event_type == "regulation.changed":
+        lines = [f"{title}: {message.payload.get('source')}", str(message.payload.get("url"))]
+        lines += [f"+ {line}" for line in message.payload.get("added", [])]
+        lines += [f"- {line}" for line in message.payload.get("removed", [])]
+        return "\n".join(lines)
     name = message.payload.get("system_name")
     lines = [f"{title}: {name}" if name else title]
     for key in (

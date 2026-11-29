@@ -31,6 +31,7 @@ Any organisation that builds or uses AI systems and has customers, users or staf
 | **Article 50 transparency** | A questionnaire per system, ready-to-use disclosure wording in four languages, a chatbot disclosure checker, an inspector for AI markings in generated files, a tool that adds IPTC and signed C2PA markings, and an `<ai-disclosure>` web component for your product. |
 | **Documents** | Drafts of the Annex IV technical documentation, the Article 27 FRIA, the Article 50 notice and the Annex VIII registration data, in Word, PDF or Markdown. |
 | **Evidence ledger** | A hash-chained, append-only record of runtime decisions, signed every hour with Ed25519. |
+| **Regulation watch** | A daily check of EUR-Lex, the AI Act Service Desk, the Commission and CEN-CENELEC, with the changed lines and a notification. |
 | **Other frameworks** | Your records mapped to ISO/IEC 42001 Annex A, the NIST AI RMF and the GDPR, with live statuses and a CSV to start a Statement of Applicability. |
 | **Audit pack** | One signed zip per system with every decision, document, report and evidence entry, which anyone can check with `sha256sum` and `openssl`. |
 | **Post-market monitoring** | Evidence from OpenTelemetry traces, weekly reports, and alerts when overrides rise, outcomes shift, responses slow, evidence stops or one group fares worse than another. |

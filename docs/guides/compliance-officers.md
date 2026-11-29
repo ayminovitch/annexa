@@ -81,6 +81,10 @@ If your administrator has connected a language model and loaded the regulation, 
 
 If your organisation follows ISO/IEC 42001, the NIST AI RMF or the GDPR, open **Frameworks** to see which controls your Annexa records already support, and download a CSV to start your Statement of Applicability. See [ISO 42001, NIST AI RMF and GDPR](frameworks.md).
 
+## Keep up with the rules
+
+Annexa checks the AI Act's official sources every day and says on the register page when one changes. Subscribe to `regulation.changed` to hear about it in Slack, Teams or by e-mail. See [Regulation watch](regulation-watch.md).
+
 ## A weekly routine
 
 - [ ] Clear the **Reviews** tab.

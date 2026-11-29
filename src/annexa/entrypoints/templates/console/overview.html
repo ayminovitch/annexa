@@ -21,6 +21,12 @@
   {% endif %}
 </section>
 
+{% if regulation_changes %}
+<p class="flash regulation-notice" role="status">
+  {{ regulation_changes|length }} AI Act {{ "source" if regulation_changes|length == 1 else "sources" }} changed in the last two weeks, most recently <strong>{{ regulation_changes[0].source_name }}</strong>. <a href="/console/regulation-watch">See what changed</a>
+</p>
+{% endif %}
+
 {% if onboarding %}{% include "partials/onboarding.html" %}{% endif %}
 
 {% include "partials/ruler.html" %}

@@ -359,3 +359,12 @@ def verify_pack_command(
         return
     typer.echo("The pack failed verification.", err=True)
     raise typer.Exit(code=1)
+
+
+@app.command("watch-regulation", help="Check the watched AI Act sources for changes now.")
+def watch_regulation() -> None:
+    summary = _run(lambda c: c.regulation_watch.check_all())
+    typer.echo(
+        f"Checked {summary.checked} sources: {summary.changed} changed, "
+        f"{summary.failed} couldn't be read, {summary.notified} notifications queued."
+    )

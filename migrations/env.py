@@ -19,6 +19,7 @@ import annexa.identity.infrastructure.orm
 import annexa.inventory.infrastructure.orm
 import annexa.notifications.infrastructure.orm
 import annexa.regulation.infrastructure.orm
+import annexa.regulation.infrastructure.watch
 import annexa.shared.infrastructure.audit
 from annexa.config.settings import get_settings
 from annexa.shared.infrastructure.database import Base

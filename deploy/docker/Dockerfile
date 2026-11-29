@@ -34,6 +34,7 @@ ENV PATH="/app/.venv/bin:$PATH" \
     RULEPACK_PATH=/app/rulepacks/ai_act_2026.yaml \
     CATALOG_PATH=/app/catalog/ai_tools.yaml \
     FRAMEWORKS_PATH=/app/catalog/frameworks.yaml \
+    REGULATION_SOURCES_PATH=/app/catalog/regulation_sources.yaml \
     ANNEXA_EVALS_DIR=/app/evals
 
 RUN apt-get update \

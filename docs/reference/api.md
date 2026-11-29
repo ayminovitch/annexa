@@ -52,6 +52,7 @@ Access tokens
 | `/incidents` | Article 73 serious incidents. |
 | `/screenings` | Screen a description without adding it to the register. |
 | `/ask-the-act` | Ask the Act, streamed as server-sent events with citations. |
+| `/regulation/watch` | The watched AI Act sources and what changed on them. |
 | `/regulation/search` | Search the ingested Act text. |
 | `/audit-events` | The audit log. |
 | `/webhooks/ci/{tenant_id}` | Receive signed AI-BOMs from CI. |

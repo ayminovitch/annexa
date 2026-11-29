@@ -1,0 +1,31 @@
+version: "2026.11"
+sources:
+  - key: eurlex-ai-act
+    name: EUR-Lex, AI Act versions and amendments
+    url: https://eur-lex.europa.eu/legal-content/EN/ALL/?uri=CELEX:32024R1689
+    description: >
+      The Official Journal record of Regulation (EU) 2024/1689, including consolidated
+      versions and the acts that amend it.
+  - key: service-desk-resources
+    name: AI Act Service Desk, guidelines and resources
+    url: https://ai-act-service-desk.ec.europa.eu/en/resources
+    description: >
+      The Commission's guidelines, codes of practice, templates and other documents on
+      applying the AI Act.
+  - key: service-desk-faq
+    name: AI Act Service Desk, frequently asked questions
+    url: https://ai-act-service-desk.ec.europa.eu/en/faq
+    description: >
+      The AI Office's answers to common questions about the AI Act.
+  - key: commission-ai-framework
+    name: European Commission, AI regulatory framework
+    url: https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai
+    description: >
+      The Commission's policy page on the AI Act, with news on implementation and
+      application dates.
+  - key: cen-cenelec-ai
+    name: CEN-CENELEC, AI standards
+    url: https://www.cencenelec.eu/areas-of-work/cen-cenelec-topics/artificial-intelligence/
+    description: >
+      Progress on the harmonised standards that give a presumption of conformity under the
+      AI Act.

@@ -85,6 +85,7 @@ nav:
       - Trust page and customer questions: guides/trust.md
       - Post-market monitoring: guides/monitoring.md
       - ISO 42001, NIST AI RMF and GDPR: guides/frameworks.md
+      - Regulation watch: guides/regulation-watch.md
       - Drift checks in CI: ci-integration.md
   - Run it:
       - Operations: operations.md
