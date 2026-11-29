@@ -6,7 +6,7 @@ The example is a customer support chatbot. Use one of your own systems if you pr
 
 ## 1. Add the system to the register
 
-On the register page, find **Add a system** and fill in:
+Under **Systems**, find **Add a system** and fill in:
 
 Name
 :   `Support assistant`

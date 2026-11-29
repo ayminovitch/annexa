@@ -4,11 +4,13 @@ Everything in this guide happens in the web console. You don't need to write cod
 
 Your account needs the `compliance_officer` or `owner` role to approve classifications. See [roles and permissions](../reference/roles.md).
 
+Each time you sign in, you land on [Home](home.md): a deck of the tasks that need you, most urgent first. Most of this guide is what those cards lead to.
+
 ## Build the register
 
 Start with a list of every AI system your organisation builds, buys or uses. Include tools bought from vendors and features inside larger products, such as a CV-ranking module in your HR software.
 
-For each one, use **Add a system** on the register page. Write the description for someone who has never seen the system:
+For each one, use **Add a system** under **Systems**. Write the description for someone who has never seen the system:
 
 - What does it decide, recommend or produce?
 - Who uses it, and who is affected by it?
@@ -20,7 +22,7 @@ Engineers can find systems you missed with the code scanner. Ask them to add [dr
 
 ## Review screenings
 
-Open **Reviews**. It lists systems waiting for a decision, and approved systems decided under an older rule pack.
+Open **Systems → Reviews**. It lists systems waiting for a decision, and approved systems decided under an older rule pack.
 
 For each system:
 
@@ -85,10 +87,11 @@ If your organisation follows ISO/IEC 42001, the NIST AI RMF or the GDPR, open **
 
 ## Keep up with the rules
 
-Annexa checks the AI Act's official sources every day and says on the register page when one changes. Subscribe to `regulation.changed` to hear about it in Slack, Teams or by e-mail. See [Regulation watch](regulation-watch.md).
+Annexa checks the AI Act's official sources every day and puts a card on Home when one changes. Subscribe to `regulation.changed` to hear about it in Slack, Teams or by e-mail. See [Regulation watch](regulation-watch.md).
 
 ## A weekly routine
 
+- [ ] Clear your deck on **Home**. It covers reviews, incidents, supplier answers, training and alerts.
 - [ ] Clear the **Reviews** tab.
 - [ ] Check **Incidents** for anything open or close to its deadline.
 - [ ] Check **Suppliers** for missing answers and reviews that are due.

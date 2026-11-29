@@ -1,6 +1,26 @@
 (() => {
   "use strict";
 
+  const card = document.getElementById("top-card");
+  if (card) {
+    document.addEventListener("keydown", (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target;
+      if (target.closest && target.closest("input, select, textarea, [contenteditable]")) return;
+      const key = event.key.toLowerCase();
+      const control = card.querySelector(`[data-key="${key}"]`);
+      if (!control) return;
+      event.preventDefault();
+      if (key === "h") {
+        const details = control.closest("details");
+        details.open = true;
+        details.querySelector("select").focus();
+        return;
+      }
+      control.click();
+    });
+  }
+
   document.querySelectorAll("select[data-autosubmit]").forEach((select) => {
     select.addEventListener("change", () => select.form.requestSubmit());
   });

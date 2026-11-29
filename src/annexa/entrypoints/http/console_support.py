@@ -24,17 +24,42 @@ from annexa.shared.domain.exceptions import (
 
 FLASH_COOKIE = "annexa_flash"
 
-NAV: tuple[tuple[str, str, Permission | None], ...] = (
-    ("Register", "/console", None),
-    ("Reviews", "/console/reviews", Permission.SYSTEMS_APPROVE),
-    ("Incidents", "/console/incidents", None),
-    ("Suppliers", "/console/suppliers", None),
-    ("AI literacy", "/console/literacy", None),
-    ("Trust", "/console/trust", None),
-    ("Frameworks", "/console/frameworks", None),
-    ("Ask the Act", "/console/ask", Permission.REGULATION_ASK),
-    ("Audit log", "/console/audit", Permission.AUDIT_READ),
-    ("Settings", "/console/settings", None),
+NAV: tuple[
+    tuple[str, str, Permission | None, tuple[tuple[str, str, Permission | None], ...]], ...
+] = (
+    ("Home", "/console", None, ()),
+    (
+        "Systems",
+        "/console/systems",
+        None,
+        (
+            ("Register", "/console/systems", None),
+            ("Reviews", "/console/reviews", Permission.SYSTEMS_APPROVE),
+            ("Incidents", "/console/incidents", None),
+        ),
+    ),
+    (
+        "People",
+        "/console/literacy",
+        None,
+        (
+            ("AI literacy", "/console/literacy", None),
+            ("Suppliers", "/console/suppliers", None),
+        ),
+    ),
+    (
+        "Reports",
+        "/console/frameworks",
+        None,
+        (
+            ("Frameworks", "/console/frameworks", None),
+            ("Trust page", "/console/trust", None),
+            ("Regulation watch", "/console/regulation-watch", None),
+            ("Audit log", "/console/audit", Permission.AUDIT_READ),
+        ),
+    ),
+    ("Ask the Act", "/console/ask", Permission.REGULATION_ASK, ()),
+    ("Settings", "/console/settings", None, ()),
 )
 
 
@@ -188,11 +213,24 @@ class ConsoleRenderer:
         status_code: int = 200,
     ) -> HTMLResponse:
         csrf = request.cookies.get(CSRF_COOKIE) or secrets.token_urlsafe(32)
-        nav = [
-            {"label": label, "href": href, "active": href == active}
-            for label, href, permission in NAV
-            if principal is not None and (permission is None or principal.can(permission))
-        ]
+
+        def allowed(permission: Permission | None) -> bool:
+            return principal is not None and (permission is None or principal.can(permission))
+
+        nav = []
+        subnav = []
+        for label, href, needed, children in NAV:
+            if not allowed(needed):
+                continue
+            hrefs = {href} | {c[1] for c in children}
+            current = active in hrefs
+            nav.append({"label": label, "href": href, "active": current})
+            if current and children:
+                subnav = [
+                    {"label": c[0], "href": c[1], "active": c[1] == active}
+                    for c in children
+                    if allowed(c[2])
+                ]
         response = self._templates.TemplateResponse(
             request,
             name,
@@ -200,6 +238,7 @@ class ConsoleRenderer:
                 **context,
                 "csrf": csrf,
                 "nav": nav,
+                "subnav": subnav,
                 "principal": principal,
                 "flash": read_flash(container, request),
                 "can": (lambda p: principal is not None and principal.can(Permission(p))),

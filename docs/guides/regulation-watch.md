@@ -16,7 +16,7 @@ The first check records how each page looks. Later checks compare the page's tex
 
 ## See what changed
 
-When a source changed in the last two weeks, the register page says so. **See what changed** opens the list of changes, with the new and removed lines and a link to the source, and shows when each source was last checked. A source that couldn't be read, for example because the site showed a bot check, is marked so you know the check didn't happen.
+When a source changed in the last two weeks, a card on [Home](home.md) says so. **See what changed** opens the list of changes, with the new and removed lines and a link to the source, and shows when each source was last checked. A source that couldn't be read, for example because the site showed a bot check, is marked so you know the check didn't happen.
 
 Through the API:
 

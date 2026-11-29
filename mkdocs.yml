@@ -76,6 +76,7 @@ nav:
       - The AI Act in brief: concepts/ai-act-basics.md
       - How Annexa works: concepts/how-annexa-works.md
   - Guides:
+      - Home: guides/home.md
       - Compliance officers: guides/compliance-officers.md
       - Engineers: guides/engineers.md
       - Auditors: guides/auditors.md

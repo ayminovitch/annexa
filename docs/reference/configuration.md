@@ -36,6 +36,7 @@ In production (`ENVIRONMENT=production`), Annexa refuses to start without `JWT_S
 | `REQUIRE_FOUR_EYES_APPROVAL` | `false` | Stop the person who requested a screening from approving it. |
 | `RULEPACK_PATH` | bundled pack | Use a different rule pack, such as one your counsel maintains. |
 | `CATALOG_PATH` | bundled catalogue | Use your own catalogue of AI tools. |
+| `HOME_DAILY_GOAL` | `3` | How many finished tasks a day fill the ring on [Home](../guides/home.md). |
 | `REGULATION_SOURCES_PATH` | bundled sources | The pages [regulation watch](../guides/regulation-watch.md) checks. |
 | `REGULATION_WATCH_ENABLED` | `true` | Check the watched sources once a day. |
 | `FRAMEWORKS_PATH` | bundled mapping | Use your own mapping to ISO/IEC 42001, the NIST AI RMF, the GDPR or other frameworks. |

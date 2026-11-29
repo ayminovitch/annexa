@@ -100,8 +100,8 @@ async def test_changes_are_detected_recorded_and_broadcast(
     assert "Menu" not in str(watch)
 
     await sign_in(client, "owner@acme.test")
-    overview = (await client.get("/console", headers=HTML)).text
-    assert "1 AI Act source changed in the last two weeks" in overview
+    home = (await client.get("/console", headers=HTML)).text
+    assert "Commission guidelines changed" in home
     detail = (await client.get("/console/regulation-watch", headers=HTML)).text
     assert "Guidelines on high-risk classification" in detail
     assert "Couldn&#39;t read the page" in detail or "Couldn't read the page" in detail

@@ -32,6 +32,7 @@ Any organisation that builds or uses AI systems and has customers, users or staf
 | **Documents** | Drafts of the Annex IV technical documentation, the Article 27 FRIA, the Article 50 notice and the Annex VIII registration data, in Word, PDF or Markdown. |
 | **Evidence ledger** | A hash-chained, append-only record of runtime decisions, signed every hour with Ed25519. |
 | **Notifications and tickets** | Slack, Teams, e-mail and webhooks, or issues in GitHub, Jira and Linear, for the events you choose. Approve classifications from Slack. |
+| **Home** | A deck of the tasks that need you, most urgent first, with keyboard shortcuts, a daily goal, the road to your next deadline and the team's momentum. |
 | **Regulation watch** | A daily check of EUR-Lex, the AI Act Service Desk, the Commission and CEN-CENELEC, with the changed lines and a notification. |
 | **Other frameworks** | Your records mapped to ISO/IEC 42001 Annex A, the NIST AI RMF and the GDPR, with live statuses and a CSV to start a Statement of Applicability. |
 | **Audit pack** | One signed zip per system with every decision, document, report and evidence entry, which anyone can check with `sha256sum` and `openssl`. |

@@ -8,6 +8,7 @@ from annexa.assessment.application.llm_classifier import LlmClassifier
 from annexa.assessment.application.services import RegisterService
 from annexa.assessment.domain.ports import UseCaseClassifier
 from annexa.compliance.application.frameworks import FrameworkService
+from annexa.compliance.application.home import HomeService
 from annexa.compliance.application.literacy import LiteracyService
 from annexa.compliance.application.marking import ContentCredentialSigner, MarkingService
 from annexa.compliance.application.monitoring import MonitoringService
@@ -280,6 +281,20 @@ class Container:
             lambda event, payload: broadcast(
                 lambda: self.uow(bypass=True), self.clock, event, payload
             ),
+        )
+        self.home = HomeService(
+            uow_factory=self.scoped,
+            clock=self.clock,
+            rulepack=self.rulepack,
+            register=self.register,
+            compliance=self.compliance,
+            transparency=self.transparency,
+            suppliers=self.suppliers,
+            literacy=self.literacy,
+            monitoring=self.monitoring,
+            evidence=self.evidence,
+            regulation=self.regulation_watch,
+            goal=self.settings.home_daily_goal,
         )
         self.drift = DriftService(
             lambda tenant: self.uow(tenant_id=tenant),

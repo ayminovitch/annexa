@@ -1,0 +1,143 @@
+{% extends "console/base.html" %}
+{% block title %}Home{% endblock %}
+{% block section %}Home{% endblock %}
+{% block body_class %}home-page{% endblock %}
+{% block content %}
+<div class="home">
+<section class="deck-area" aria-labelledby="deck-title">
+  <div class="deck-head">
+    <h1 id="deck-title">{{ headline }}</h1>
+    <p>{% if home.cards %}{{ home.cards|length }} in your deck, about {{ minutes }} minutes{% else %}Nothing waiting for you{% endif %}</p>
+  </div>
+
+  {% if home.cards %}
+  {% set top = home.cards[0] %}
+  {% set r = top.ranked %}
+  {% set t = r.task %}
+  <div class="deck{% if home.cards|length > 1 %} has-one{% endif %}{% if home.cards|length > 2 %} has-two{% endif %}">
+    <article class="card" id="top-card" aria-labelledby="card-title">
+      <div class="card-meta">
+        <span class="tag tag-{{ r.tone.value }}">{{ r.tag }}</span>
+        {% if t.system %}<span class="card-system">{% if t.tier %}<span class="swatch" data-tier="{{ t.tier }}" aria-hidden="true"></span>{% endif %}{{ t.system }}</span>{% endif %}
+        {% if top.assignee %}<span class="card-system">Handed to you</span>{% endif %}
+      </div>
+      <h2 id="card-title">{{ t.title }}</h2>
+      <p class="card-why">{{ t.why }}</p>
+      {% if t.payoff %}
+      <p class="payoff">{% if r.gain %}<strong>+{{ r.gain }}</strong>{% endif %}<span>{{ t.payoff }}</span></p>
+      {% endif %}
+      <div class="card-actions">
+        <a class="button primary" href="{{ t.href }}" data-key="e"{% if t.href.startswith('http') %} rel="noopener" target="_blank"{% endif %}>{{ t.action }} <kbd>E</kbd></a>
+        {% if t.dismiss %}
+        <form method="post" action="/console/home/dismiss">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="key" value="{{ t.key }}">
+          <button type="submit" class="ghost" data-key="d">{{ t.dismiss }} <kbd>D</kbd></button>
+        </form>
+        {% endif %}
+        <form method="post" action="/console/home/snooze">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="key" value="{{ t.key }}">
+          <button type="submit" class="ghost" data-key="s">Monday <kbd>S</kbd></button>
+        </form>
+        {% if t.assignable and home.colleagues %}
+        <details class="hand-over">
+          <summary class="ghost" data-key="h">Hand over <kbd>H</kbd></summary>
+          <form method="post" action="/console/home/hand-over">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="key" value="{{ t.key }}">
+            <label for="assignee">To</label>
+            <select id="assignee" name="assignee">
+              {% for p in home.colleagues %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+            </select>
+            <button type="submit">Hand over</button>
+          </form>
+        </details>
+        {% endif %}
+      </div>
+    </article>
+  </div>
+
+  {% if home.cards|length > 1 %}
+  <h2 class="minor">Next in your deck</h2>
+  <ol class="up-next">
+    {% for c in home.cards[1:8] %}
+    <li>
+      <span class="when tag-text-{{ c.ranked.tone.value }}">{{ c.ranked.tag }}</span>
+      <a href="{{ c.ranked.task.href }}">{{ c.ranked.task.title }}</a>
+      <span class="gain">{% if c.ranked.gain %}+{{ c.ranked.gain }}{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% if home.cards|length > 8 %}<p class="muted">And {{ home.cards|length - 8 }} more after these.</p>{% endif %}
+  {% endif %}
+  {% else %}
+  <div class="cleared">
+    <p class="kicker">Deck cleared</p>
+    <h2>{% if best_week %}Your team's best week since we started counting.{% else %}Nothing needs you right now.{% endif %} Readiness is {{ home.ready.percent }}%.</h2>
+    <p>{% if home.ready.percent >= 90 %}You're audit-ready. Download an audit pack from any system page and share it with your auditor.{% else %}New work lands here as it comes up: reviews, deadlines, supplier answers and alerts.{% endif %}</p>
+    <a class="button signal" href="/console/frameworks">See your coverage</a>
+  </div>
+  {% endif %}
+
+  {% if home.with_others %}
+  <h2 class="minor">With teammates</h2>
+  <ul class="up-next">
+    {% for c in home.with_others %}
+    <li><span class="when">{{ c.assignee.name }}</span><a href="{{ c.ranked.task.href }}">{{ c.ranked.task.title }}</a><span class="gain"></span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+<aside class="progress-rail" aria-label="Progress">
+  <section class="panel goal" aria-labelledby="goal-title">
+    <div class="ring">
+      <svg width="112" height="112" viewBox="0 0 112 112" role="img" aria-label="{{ home.done_today }} of {{ home.goal }} done today">
+        <circle cx="56" cy="56" r="46" fill="none" stroke="#e6e9f0" stroke-width="14"></circle>
+        <circle class="ring-fill" cx="56" cy="56" r="46" fill="none" stroke="#ffc629" stroke-width="14" stroke-linecap="round" stroke-dasharray="{{ ring_dash }}" transform="rotate(-90 56 56)"></circle>
+      </svg>
+      <span>{{ home.done_today }}/{{ home.goal }}</span>
+    </div>
+    <div>
+      <h2 id="goal-title">{% if home.done_today >= home.goal %}Today's goal done{% else %}{{ home.goal - home.done_today }} more for today{% endif %}</h2>
+      <p>{% if home.done_today >= home.goal %}Anything else you finish today still counts for the week.{% else %}Reviews, reports, answers and fixes you finish today count here.{% endif %}</p>
+    </div>
+  </section>
+
+  <section class="panel road" aria-labelledby="road-title">
+    <div class="panel-head">
+      <h2 id="road-title">{% if home.deadline %}Road to {{ home.deadline.day.day }} {{ home.deadline.day.strftime("%b %Y") }}{% else %}Your road{% endif %}</h2>
+      {% if home.deadline %}<span>{{ home.deadline.days_left }} days left</span>{% endif %}
+    </div>
+    {% if home.deadline %}<p class="road-what">{{ home.deadline.title }}</p>{% endif %}
+    <ol>
+      {% for s in home.stages %}
+      <li class="{{ 'done' if s.done else ('locked' if s.percent == 0 else '') }}">
+        <div><span>{{ s.name }}</span><span>{{ s.value }}</span></div>
+        <div class="bar" role="img" aria-label="{{ s.name }}: {{ s.value }}"><div style="width: {{ s.percent }}%"></div></div>
+      </li>
+      {% endfor %}
+    </ol>
+    <p class="road-note">{% if home.ready.percent >= 90 %}Audit-ready. Every system's audit pack reflects it.{% elif home.ready.total %}{{ home.ready.met }} of {{ home.ready.total }} readiness checks pass. {{ 90 - home.ready.percent }} more points unlock Audit-ready.{% else %}Add a system to start.{% endif %}</p>
+  </section>
+
+  <section class="panel momentum" aria-labelledby="mom-title">
+    <div class="panel-head">
+      <h2 id="mom-title">Team momentum</h2>
+      <span>{{ home.momentum.this_week }} done this week</span>
+    </div>
+    <div class="bars" role="img" aria-label="Work done per week for the last eight weeks">
+      {% for w in home.momentum.weeks %}
+      <div class="{{ 'now' if w.current else '' }}"><span>{{ w.count }}</span><i style="height: {{ (w.count * bar_scale)|round|int }}px"></i><small>{{ w.label }}</small></div>
+      {% endfor %}
+    </div>
+    {% if home.team %}
+    <ul class="team">
+      {% for person, n in home.team %}<li><span class="avatar" aria-hidden="true">{{ person.initials }}</span>{{ 'You' if person.id == home.me.id else person.name }}, {{ n }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+</aside>
+</div>
+{% endblock %}

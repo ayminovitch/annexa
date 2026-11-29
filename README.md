@@ -8,7 +8,9 @@
 
 **EU AI Act compliance as code.** Annexa finds the AI systems in your codebase, works out which AI Act obligations apply to each one and from when, routes every classification through human review, and keeps a signed, tamper-evident record of how those systems behave in production.
 
-![The Annexa console: deadline timeline and register of AI systems](docs/images/console-register.png)
+![Home in the Annexa console: the task deck, today's goal, the road to the next deadline and team momentum](docs/images/console-home.png)
+
+![The register: deadline timeline and AI systems](docs/images/console-register.png)
 
 **[Read the documentation](https://ayminovitch.github.io/annexa/)** for a quickstart, guides for compliance officers, engineers and auditors, and the API reference.
 
@@ -74,7 +76,7 @@ flowchart LR
 | Area | What it does |
 | --- | --- |
 | **Evidence ledger** | Per-system SHA-256 hash chain of redacted runtime decisions, append-only at database level. `Idempotency-Key` replays return 200; reuse with a different body returns 409. Verification streams the chain and returns a domain-separated Merkle root ([ADR 0003](docs/adr/0003-evidence-ledger.md)). |
-| **Regulation watch** | A daily check of the AI Act's official sources (EUR-Lex, the AI Act Service Desk, the Commission's policy page and CEN-CENELEC) records the lines that changed, flags them on the register page and sends `regulation.changed`. Sources are a YAML file you can extend. |
+| **Regulation watch** | A daily check of the AI Act's official sources (EUR-Lex, the AI Act Service Desk, the Commission's policy page and CEN-CENELEC) records the lines that changed, puts a card on Home and sends `regulation.changed`. Sources are a YAML file you can extend. |
 | **Other frameworks** | Maps the same records to the 38 Annex A controls of ISO/IEC 42001, the 19 categories of the NIST AI RMF and the GDPR articles that meet the AI Act, with each control marked evidenced, partly evidenced, gap, not applicable or outside Annexa from live data. Exports a CSV to start a Statement of Applicability. The mapping is a YAML file you can replace. |
 | **Audit pack** | One click on a system page, or `GET /systems/{id}/audit-pack`, produces a zip with the register entry, decisions, obligations, Annex VIII data, PDF drafts, Article 50 answers, supplier answers, monitoring report, incidents, audit events and the full evidence ledger. A manifest of SHA-256 digests is signed with the ledger key, so it checks with `sha256sum` and `openssl`. `annexa-admin verify-pack` also rebuilds the evidence chain and its signed checkpoints offline. |
 | **Signed checkpoints** | Every hour the worker signs each chain head and Merkle root with Ed25519. The public key is at `/.well-known/annexa-ledger-key`, so an auditor can check a checkpoint without trusting the database. Retention purges old entries only behind a signed checkpoint, and verification resumes from it. |
@@ -86,7 +88,8 @@ flowchart LR
 
 | Area | What it does |
 | --- | --- |
-| **Web console** | Server-rendered register, system pages, review queue, incidents, Ask the Act, audit log and settings. Cookie sessions with refresh, CSRF double-submit plus Fetch Metadata checks, no third-party scripts. |
+| **Home** | Each person lands on a deck of the tasks that need them, built from the records: reviews, Article 50 gaps, supplier answers, missing evidence, monitoring alerts, incident deadlines, training, regulation changes and dates within three weeks. One card at a time, most urgent first, each with why it matters and how many readiness points it adds. **E** acts, **S** snoozes to Monday, **H** hands it to a colleague. A daily goal ring, the road to the next deadline through four stages (Registered, Classified, Evidenced, Audit-ready) and eight weeks of team momentum from the audit log. |
+| **Web console** | Server-rendered Home, register, system pages, review queue, incidents, Ask the Act, audit log and settings, grouped under Home, Systems, People, Reports, Ask the Act and Settings. Cookie sessions with refresh, CSRF double-submit plus Fetch Metadata checks, no third-party scripts. |
 | **Identity** | Argon2id passwords, 15-minute access tokens re-checked against the user on every request, rotating refresh tokens with reuse detection, password reset by e-mail, TOTP two-step sign-in with recovery codes, and per-organisation OIDC single sign-on with PKCE. Five roles, eleven permissions, scoped API keys. |
 | **Tenant isolation** | Explicit tenant in every unit of work, tenant filters in every repository, and PostgreSQL row-level security with a non-superuser application role ([ADR 0002](docs/adr/0002-tenant-isolation.md)). |
 | **Audit and GDPR** | Append-only audit log of every change with actor, IP and request id. User erasure, a full organisation export as NDJSON, and organisation deletion with typed confirmation. |
@@ -117,7 +120,7 @@ docker compose up -d --build
 docker compose exec api annexa-admin seed-demo
 ```
 
-`seed-demo` creates a sample organisation with four systems, evidence, a drift event and an open incident, and prints the sign-in details. Open http://localhost:8000/console. To start from an empty organisation instead, run `annexa-admin bootstrap --tenant "Acme GmbH" --email you@acme.example`.
+`seed-demo` creates a sample organisation with four systems, evidence, a drift event and an open incident, and prints the sign-in details. Open http://localhost:8000/console and sign in to land on Home. To start from an empty organisation instead, run `annexa-admin bootstrap --tenant "Acme GmbH" --email you@acme.example`.
 
 ### Language models through OpenRouter
 

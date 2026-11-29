@@ -4,7 +4,7 @@ import io
 import json
 import uuid
 from collections.abc import AsyncIterator
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time
 from typing import Annotated, Any
 
 import segno
@@ -103,7 +103,6 @@ templates.env.globals.update(
 )
 render = ConsoleRenderer(templates)
 router = APIRouter(prefix="/console", include_in_schema=False)
-RECENT_CHANGES = timedelta(days=14)
 
 STALE_AFTER_DAYS = 30
 FieldStr = Annotated[str, Form()]
@@ -282,7 +281,84 @@ async def reset(
     return response
 
 
+WORDS = ("No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten")
+
+
+def _count(n: int) -> str:
+    return WORDS[n] if n < len(WORDS) else str(n)
+
+
+def _headline(late: int, rest: int) -> str:
+    if not late and not rest:
+        return "All clear."
+    if late and rest:
+        return f"{_count(late)} late, {_count(rest).lower()} more to go."
+    if late:
+        return f"{_count(late)} late. Nothing else waiting."
+    return f"{_count(rest)} to go, nothing late."
+
+
 @router.get("", response_class=HTMLResponse)
+async def home(request: Request, principal: ConsolePrincipal, container: ContainerDep) -> Response:
+    view = await container.home.view(principal)
+    late = sum(1 for c in view.cards if c.ranked.tone.value == "late")
+    ring = 2 * 3.14159 * 46
+    filled = min(1.0, view.done_today / view.goal) * ring if view.goal else 0
+    tallest = max([w.count for w in view.momentum.weeks] + [4])
+    return render.page(
+        request,
+        container,
+        "console/home.html",
+        {
+            "home": view,
+            "headline": _headline(late, len(view.cards) - late),
+            "minutes": max(1, len(view.cards) * 3),
+            "ring_dash": f"{filled:.1f} {ring:.1f}",
+            "bar_scale": 90 / tallest,
+            "best_week": view.momentum.this_week > view.momentum.best_previous > 0,
+        },
+        principal=principal,
+        active="/console",
+    )
+
+
+@router.post("/home/snooze", dependencies=[Csrf])
+async def home_snooze(
+    principal: ConsolePrincipal, container: ContainerDep, key: FieldStr
+) -> Response:
+    try:
+        await container.home.snooze(principal, key)
+    except DomainError as exc:
+        return done(container, "/console", exc.detail, "error")
+    return done(container, "/console", "Back in your deck on Monday morning.")
+
+
+@router.post("/home/dismiss", dependencies=[Csrf])
+async def home_dismiss(
+    principal: ConsolePrincipal, container: ContainerDep, key: FieldStr
+) -> Response:
+    try:
+        await container.home.dismiss(principal, key)
+    except DomainError as exc:
+        return done(container, "/console", exc.detail, "error")
+    return done(container, "/console", "Done. It's off your deck.")
+
+
+@router.post("/home/hand-over", dependencies=[Csrf])
+async def home_hand_over(
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    key: FieldStr,
+    assignee: Annotated[uuid.UUID, Form()],
+) -> Response:
+    try:
+        person = await container.home.hand_over(principal, key, UserId(assignee))
+    except DomainError as exc:
+        return done(container, "/console", exc.detail, "error")
+    return done(container, "/console", f"Handed to {person.name}. You'll see when it's closed.")
+
+
+@router.get("/systems", response_class=HTMLResponse)
 async def overview(
     request: Request,
     principal: ConsolePrincipal,
@@ -330,14 +406,11 @@ async def overview(
     counts: dict[str, int] = {}
     for s in page.items:
         counts[s.state.value] = counts.get(s.state.value, 0) + 1
-    _, regulation_changes = await container.regulation_watch.overview(principal, limit=5)
-    recent_changes = [c for c in regulation_changes if c.detected_at >= now - RECENT_CHANGES]
     return render.page(
         request,
         container,
         "console/overview.html",
         {
-            "regulation_changes": recent_changes,
             "systems": rows,
             "milestones": dashboard_view.build_milestones(container.rulepack, today),
             "today_label": dashboard_view.format_day(today),
@@ -355,13 +428,13 @@ async def overview(
             "states": list(SystemState),
         },
         principal=principal,
-        active="/console",
+        active="/console/systems",
     )
 
 
 @router.post("/onboarding/hide", dependencies=[Csrf])
 async def hide_onboarding(principal: ConsolePrincipal, container: ContainerDep) -> Response:
-    response = redirect("/console")
+    response = redirect("/console/systems")
     response.set_cookie(
         onboarding_flow.HIDE_COOKIE,
         "hidden",
@@ -396,7 +469,7 @@ async def create_system(
                 repository=repository or None,
             )
     except DomainError as exc:
-        return done(container, "/console", exc.detail, "error")
+        return done(container, "/console/systems", exc.detail, "error")
     return done(container, f"/console/systems/{system.id}", "System added to the register.")
 
 
@@ -467,7 +540,12 @@ async def send_supplier_questionnaire(
     context = await _system_context(container, principal, SystemId(system_id))
     context["questionnaire_link"] = questionnaire_url(container.settings.public_url, sent.token)
     return render.page(
-        request, container, "console/system.html", context, principal=principal, active="/console"
+        request,
+        container,
+        "console/system.html",
+        context,
+        principal=principal,
+        active="/console/systems",
     )
 
 
@@ -875,7 +953,12 @@ async def system_detail(
 ) -> Response:
     context = await _system_context(container, principal, SystemId(system_id))
     return render.page(
-        request, container, "console/system.html", context, principal=principal, active="/console"
+        request,
+        container,
+        "console/system.html",
+        context,
+        principal=principal,
+        active="/console/systems",
     )
 
 
@@ -932,7 +1015,7 @@ async def retire(
         await container.register.retire_system(principal, SystemId(system_id))
     except DomainError as exc:
         return done(container, f"/console/systems/{system_id}", exc.detail, "error")
-    return done(container, "/console", "System retired. Its evidence stays in the ledger.")
+    return done(container, "/console/systems", "System retired. Its evidence stays in the ledger.")
 
 
 @router.get("/systems/{system_id}/documents/{doc_type}")
@@ -1033,7 +1116,7 @@ async def transparency_page(
         "console/transparency.html",
         _transparency_context(view, notices, language),
         principal=principal,
-        active="/console",
+        active="/console/systems",
     )
 
 
@@ -1219,6 +1302,7 @@ async def regulation_watch_page(
         "console/regulation_watch.html",
         {"sources": sources, "changes": changes},
         principal=principal,
+        active="/console/regulation-watch",
     )
 
 

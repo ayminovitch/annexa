@@ -35,6 +35,15 @@
       {% endfor %}
     </ul>
   </nav>
+  {% if subnav %}
+  <nav class="subtabs" aria-label="Section">
+    <ul>
+      {% for item in subnav %}
+      <li><a href="{{ item.href }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a></li>
+      {% endfor %}
+    </ul>
+  </nav>
+  {% endif %}
   {% endif %}
   {% endblock %}
   {% if flash %}

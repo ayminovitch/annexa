@@ -131,7 +131,7 @@ async def test_register_workflow_through_the_console(
     pdf = await client.get(f"{detail_url}/documents/annex_iv", params={"format": "pdf"})
     assert pdf.content.startswith(b"%PDF-")
 
-    overview = (await client.get("/console", headers=HTML)).text
+    overview = (await client.get("/console/systems", headers=HTML)).text
     assert "CV ranker" in overview and "Next deadline" in overview
 
 
@@ -230,7 +230,7 @@ async def test_role_limits_apply_in_console(
     )
     assert created.status_code == 201
     await sign_in(client, "eng@acme.test")
-    page = (await client.get("/console", headers=HTML)).text
+    page = (await client.get("/console/systems", headers=HTML)).text
     assert "Audit log" not in page and "Reviews" not in page
     denied = await client.get("/console/audit", headers=HTML)
     assert denied.status_code == 403
@@ -241,7 +241,7 @@ async def test_seed_demo_populates_a_tenant(client: AsyncClient, container: Cont
     result = await seed_demo(container, "demo-password-2026")
     assert result.systems == 4
     await sign_in(client, OFFICER_EMAIL, "demo-password-2026")
-    overview = (await client.get("/console", headers=HTML)).text
+    overview = (await client.get("/console/systems", headers=HTML)).text
     assert "Candidate Screener" in overview and "Needs re-review" in overview
     reviews = (await client.get("/console/reviews", headers=HTML)).text
     assert "Internal Email Summarizer" in reviews
@@ -265,7 +265,7 @@ async def test_public_demo_signs_visitors_in_as_the_auditor(
     assert "Explore the demo" in login
     entered = await client.post("/console/demo", data={"csrf": token})
     assert entered.status_code == 303
-    overview = (await client.get("/console", headers=HTML)).text
+    overview = (await client.get("/console/systems", headers=HTML)).text
     assert "Candidate Screener" in overview and 'class="who">auditor' in overview
     assert "Getting started" not in overview
     assert "Add a system" not in overview

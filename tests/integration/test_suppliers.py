@@ -203,7 +203,7 @@ async def test_console_supplier_workflow(
     token = await sign_in(client, "owner@acme.test")
 
     prefilled = (
-        await client.get("/console", params={"add": "zendesk-ai-agents"}, headers=HTML)
+        await client.get("/console/systems", params={"add": "zendesk-ai-agents"}, headers=HTML)
     ).text
     assert 'name="catalog_key" value="zendesk-ai-agents"' in prefilled
     assert "Starting from Zendesk AI agents by Zendesk" in prefilled

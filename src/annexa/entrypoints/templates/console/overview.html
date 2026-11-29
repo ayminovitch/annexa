@@ -21,12 +21,6 @@
   {% endif %}
 </section>
 
-{% if regulation_changes %}
-<p class="flash regulation-notice" role="status">
-  {{ regulation_changes|length }} AI Act {{ "source" if regulation_changes|length == 1 else "sources" }} changed in the last two weeks, most recently <strong>{{ regulation_changes[0].source_name }}</strong>. <a href="/console/regulation-watch">See what changed</a>
-</p>
-{% endif %}
-
 {% if onboarding %}{% include "partials/onboarding.html" %}{% endif %}
 
 {% include "partials/ruler.html" %}
@@ -34,7 +28,7 @@
 <section aria-labelledby="register-title">
   <div class="section-head">
     <h2 id="register-title">Register</h2>
-    <form method="get" action="/console" class="filter">
+    <form method="get" action="/console/systems" class="filter">
       <label for="state">Show</label>
       <select id="state" name="state" data-autosubmit>
         <option value="">Active systems</option>
@@ -80,7 +74,7 @@
     <div class="actions">
       <button type="submit">Add to register</button>
       {% if prefill %}
-      <a href="/console#add-title">Start from scratch instead</a>
+      <a href="/console/systems#add-title">Start from scratch instead</a>
       {% elif not systems and not state_filter %}
       <button type="button" class="link-button" data-example-name="Support assistant" data-example-description="Chat assistant on our website that answers customers' questions about orders and returns, and hands the conversation to a human agent on request.">Fill in an example</button>
       {% endif %}

@@ -6,7 +6,7 @@ Annexa keeps bought tools in the same register as the ones you build, and asks s
 
 ## Add a bought tool
 
-On the register page, under **Add a system**, pick a tool from **Bought a tool? Start from a common one** and click **Use this tool**. The catalogue covers common assistants, coding tools, translation, meeting notes, customer service agents, recruitment, sales, and image and voice generation.
+Under **Systems**, in **Add a system**, pick a tool from **Bought a tool? Start from a common one** and click **Use this tool**. The catalogue covers common assistants, coding tools, translation, meeting notes, customer service agents, recruitment, sales, and image and voice generation.
 
 Annexa fills in the name and a typical description. **Edit the description so it says how you actually use the tool.** The use decides the risk tier, not the product: the same assistant is minimal risk when staff draft e-mails with it and high-risk when it ranks job applicants.
 

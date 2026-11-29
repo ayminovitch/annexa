@@ -93,6 +93,7 @@ class Settings(BaseSettings):
         Path(__file__).resolve().parents[3] / "catalog" / "regulation_sources.yaml"
     )
     regulation_watch_enabled: bool = True
+    home_daily_goal: int = Field(default=3, ge=1, le=20)
 
     trusted_hosts: list[str] = ["*"]
 
