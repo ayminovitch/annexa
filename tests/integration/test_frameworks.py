@@ -51,7 +51,10 @@ async def test_console_frameworks_page(
     await sign_in(client, "owner@acme.test")
     page = await client.get("/console/frameworks", headers=HTML)
     assert page.status_code == 200
-    assert "ISO/IEC 42001 2023" in page.text and "A.10.4 Customers" in page.text
+    assert (
+        'ISO/IEC 42001 <span class="version">2023</span>' in page.text
+        and "A.10.4 Customers" in page.text
+    )
     assert 'href="/console/frameworks"' in page.text
 
     gdpr = (await client.get("/console/frameworks?framework=gdpr", headers=HTML)).text
@@ -59,7 +62,7 @@ async def test_console_frameworks_page(
     assert "can't cover all of it" in gdpr
 
     unknown = await client.get("/console/frameworks?framework=nope", headers=HTML)
-    assert "ISO/IEC 42001 2023" in unknown.text
+    assert 'ISO/IEC 42001 <span class="version">2023</span>' in unknown.text
 
     sheet = await client.get("/console/frameworks/gdpr.csv")
     assert sheet.status_code == 200 and "Art. 22" in sheet.text

@@ -18,7 +18,7 @@
 
 <section class="sheet" aria-labelledby="summary-title">
   <div class="section-head">
-    <h2 id="summary-title">{{ report.framework.name }} {{ report.framework.version }}</h2>
+    <h2 id="summary-title">{{ report.framework.name }} <span class="version">{{ report.framework.version }}</span></h2>
     <a class="button" href="/console/frameworks/{{ report.framework.key }}.csv" download>Download CSV</a>
   </div>
   <p>{{ report.framework.summary }} <a href="{{ report.framework.source }}" rel="noopener" target="_blank">About {{ report.framework.name }}</a></p>

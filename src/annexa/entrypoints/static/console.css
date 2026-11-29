@@ -472,3 +472,7 @@ table.audit .hint { display: block; margin-top: 0.25rem; }
   .tabs a { font-size: var(--step--1); }
   .countdown, .gate-card { padding: 1.5rem; }
 }
+.sheet .facts > div { background: var(--paper); box-shadow: none; min-width: 7.5rem; }
+.framework-counts dd { font: 700 1.75rem/1.1 var(--display); }
+.framework-counts + .hint { margin-top: 1rem; }
+h2 .version { color: var(--ink-soft); font-weight: 400; }
