@@ -116,6 +116,7 @@ class PublicPageOut(BaseModel):
     human_review_of_every_classification: bool
     two_person_approval: bool
     signed_evidence_ledger: bool
+    ai_literacy_training: bool
     rule_pack: str
     systems: list[PublicSystemOut]
 
@@ -194,6 +195,7 @@ async def public_feed(slug: str, request: Request, container: ContainerDep) -> R
         human_review_of_every_classification=True,
         two_person_approval=page.four_eyes,
         signed_evidence_ledger=page.signed_evidence,
+        ai_literacy_training=page.literacy,
         rule_pack=page.rulepack_version,
         systems=[
             PublicSystemOut(

@@ -38,6 +38,7 @@ Access tokens
 | `/catalog/ai-tools`, `/systems/from-catalog` | The catalogue of common AI tools, and adding one to the register. |
 | `/systems/{id}/supplier` | Supplier details, the questionnaire link and the supplier's answers. |
 | `/suppliers` | Every bought system with its questionnaire status. |
+| `/literacy` | AI literacy modules, people, links and completions. |
 | `/trust-page` | The organisation's public trust page settings. |
 | `/trust/answers` | Draft answers to a customer's AI questionnaire. |
 | `/evidence` | Record runtime decisions in the ledger. |

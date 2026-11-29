@@ -26,6 +26,7 @@ Any organisation that builds or uses AI systems and has customers, users or staf
 | **Register and screening** | Describe a system in plain words. Annexa proposes a risk tier and your role, and a person approves or overrides it. |
 | **Obligations and deadlines** | A versioned rule pack maps each approved system to the articles that apply and the date each one starts. |
 | **AI you buy** | A catalogue of common AI tools to add in one click, and a questionnaire suppliers answer through a link, with the questions each risk tier needs and yearly reviews. |
+| **AI literacy** | Article 4 training by group, with starter modules, personal links people confirm without an account, renewals and a record of every completion. |
 | **Trust page** | A public page that shows customers which AI systems you use and how you govern them, and draft answers to the AI questions in customers' due-diligence questionnaires. |
 | **Article 50 transparency** | A questionnaire per system, ready-to-use disclosure wording in four languages, a chatbot disclosure checker and an inspector for AI markings in generated files. |
 | **Documents** | Drafts of the Annex IV technical documentation, the Article 27 FRIA, the Article 50 notice and the Annex VIII registration data, in Word, PDF or Markdown. |

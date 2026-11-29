@@ -4,7 +4,7 @@ import io
 import json
 import uuid
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, time
 from typing import Annotated, Any
 
 import segno
@@ -14,6 +14,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 
 from annexa.assessment.domain.entities import AssessmentStatus
+from annexa.compliance.application.literacy import ModuleInput
 from annexa.compliance.application.suppliers import SupplierDetails
 from annexa.compliance.application.transparency import (
     BOOLEAN_FIELDS,
@@ -50,8 +51,10 @@ from annexa.entrypoints.http.deps import ContainerDep, client_ip, enforce_rate_l
 from annexa.entrypoints.http.downloads import (
     DocumentFormat,
     RegistrationFormat,
+    csv_safe,
     disposition,
     document_response,
+    learn_url,
     registration_docx_response,
     slug,
 )
@@ -462,6 +465,188 @@ async def revoke_supplier_questionnaire(
     return done(container, target, "Questionnaire link withdrawn.")
 
 
+async def _literacy_page(
+    request: Request, container: Container, principal: Principal, **extra: Any
+) -> HTMLResponse:
+    overview = await container.literacy.overview(principal)
+    return render.page(
+        request,
+        container,
+        "console/literacy.html",
+        {"literacy": overview, "today": container.clock.now().date(), **extra},
+        principal=principal,
+        active="/console/literacy",
+    )
+
+
+def _module_input(form: Any) -> ModuleInput:
+    renewal = str(form.get("renewal_months") or "").strip()
+    groups = [g.strip() for g in str(form.get("groups") or "").split(",")]
+    return ModuleInput(
+        title=str(form.get("title") or ""),
+        summary=str(form.get("summary") or ""),
+        body=str(form.get("body") or ""),
+        url=str(form.get("url") or "") or None,
+        groups=tuple(g for g in groups if g),
+        renewal_months=int(renewal) if renewal.isdigit() else None,
+        active=form.get("active", "on") == "on",
+    )
+
+
+@router.get("/literacy", response_class=HTMLResponse)
+async def literacy_page(
+    request: Request, principal: ConsolePrincipal, container: ContainerDep
+) -> Response:
+    return await _literacy_page(request, container, principal)
+
+
+@router.post("/literacy/starter", dependencies=[Csrf])
+async def literacy_starter(principal: ConsolePrincipal, container: ContainerDep) -> Response:
+    try:
+        added = await container.literacy.add_starter_modules(principal)
+    except DomainError as exc:
+        return done(container, "/console/literacy", exc.detail, "error")
+    text = f"Added {added} starter modules." if added else "The starter modules are already here."
+    return done(container, "/console/literacy", text)
+
+
+@router.post("/literacy/modules", dependencies=[Csrf])
+async def literacy_create_module(
+    request: Request, principal: ConsolePrincipal, container: ContainerDep
+) -> Response:
+    form = await request.form()
+    try:
+        await container.literacy.create_module(principal, _module_input(form))
+    except DomainError as exc:
+        return done(container, "/console/literacy#modules-title", exc.detail, "error")
+    return done(container, "/console/literacy#modules-title", "Module added.")
+
+
+@router.post("/literacy/modules/{module_id}", dependencies=[Csrf])
+async def literacy_update_module(
+    module_id: uuid.UUID, request: Request, principal: ConsolePrincipal, container: ContainerDep
+) -> Response:
+    form = await request.form()
+    try:
+        await container.literacy.update_module(
+            principal,
+            str(module_id),
+            _module_input(form),
+            expected_version=int(str(form.get("version") or "0")),
+            retrain=form.get("retrain") == "on",
+        )
+    except DomainError as exc:
+        return done(container, "/console/literacy#modules-title", exc.detail, "error")
+    return done(container, "/console/literacy#modules-title", "Module saved.")
+
+
+@router.post("/literacy/people", dependencies=[Csrf])
+async def literacy_import(
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    people: Annotated[str, Form(max_length=500_000)],
+) -> Response:
+    try:
+        result = await container.literacy.import_learners(principal, people)
+    except DomainError as exc:
+        return done(container, "/console/literacy#people-title", exc.detail, "error")
+    return done(
+        container,
+        "/console/literacy#people-title",
+        f"Added {result.added} and updated {result.updated} people.",
+    )
+
+
+@router.post("/literacy/people/{learner_id}/active", dependencies=[Csrf])
+async def literacy_set_active(
+    learner_id: uuid.UUID,
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    active: Annotated[str, Form()] = "",
+) -> Response:
+    try:
+        await container.literacy.set_learner_active(principal, str(learner_id), active == "on")
+    except DomainError as exc:
+        return done(container, "/console/literacy#people-title", exc.detail, "error")
+    return done(container, "/console/literacy#people-title", "Saved.")
+
+
+@router.post("/literacy/links", dependencies=[Csrf], response_class=HTMLResponse)
+async def literacy_links(
+    request: Request,
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    learner_id: Annotated[str, Form()] = "",
+) -> Response:
+    try:
+        issued = await container.literacy.issue_links(
+            principal, [learner_id] if learner_id else None
+        )
+    except DomainError as exc:
+        return done(container, "/console/literacy#people-title", exc.detail, "error")
+    base = container.settings.public_url
+    if learner_id:
+        link = learn_url(base, issued[0].token)
+        return await _literacy_page(
+            request, container, principal, issued_link={"learner": issued[0].learner, "url": link}
+        )
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(["name", "email", "group", "link"])
+    for item in issued:
+        writer.writerow(
+            [
+                csv_safe(item.learner.name),
+                item.learner.email,
+                csv_safe(item.learner.group),
+                learn_url(base, item.token),
+            ]
+        )
+    return Response(
+        buffer.getvalue().encode("utf-8-sig"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": disposition("ai-literacy-links.csv")},
+    )
+
+
+@router.post("/literacy/completions", dependencies=[Csrf])
+async def literacy_record(
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    learner_id: FieldStr,
+    module_id: FieldStr,
+    completed_on: Annotated[date, Form()],
+    note: Annotated[str, Form(max_length=500)] = "",
+) -> Response:
+    try:
+        await container.literacy.record_completion(
+            principal,
+            learner_id=learner_id,
+            module_id=module_id,
+            completed_at=datetime.combine(completed_on, time(12), tzinfo=UTC),
+            note=note,
+        )
+    except DomainError as exc:
+        return done(container, "/console/literacy#record-title", exc.detail, "error")
+    return done(container, "/console/literacy#record-title", "Completion recorded.")
+
+
+@router.get("/literacy/records.csv")
+async def literacy_records(principal: ConsolePrincipal, container: ContainerDep) -> Response:
+    rows = await container.literacy.completion_rows(principal)
+    buffer = io.StringIO()
+    fields = ["name", "email", "group", "module", "revision", "completed_at", "method", "note"]
+    writer = csv.DictWriter(buffer, fieldnames=fields)
+    writer.writeheader()
+    for row in rows:
+        writer.writerow({k: csv_safe(str(v)) for k, v in row.items()})
+    return Response(
+        buffer.getvalue().encode("utf-8-sig"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": disposition("ai-literacy-records.csv")},
+    )
+
+
 async def _trust_context(
     container: Container, principal: Principal, **extra: Any
 ) -> dict[str, Any]:
@@ -560,7 +745,7 @@ async def download_trust_answers(
         writer = csv.writer(buffer)
         writer.writerow(["Question", "Draft answer", "Needs details"])
         for question, answer, needs in items:
-            writer.writerow([_csv_safe(question), _csv_safe(answer), "yes" if needs else "no"])
+            writer.writerow([csv_safe(question), csv_safe(answer), "yes" if needs else "no"])
         return Response(
             buffer.getvalue().encode("utf-8-sig"),
             media_type="text/csv; charset=utf-8",
@@ -572,10 +757,6 @@ async def download_trust_answers(
         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         headers={"Content-Disposition": disposition(f"{slug(name)}-ai-due-diligence.docx")},
     )
-
-
-def _csv_safe(value: str) -> str:
-    return f"'{value}" if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
 
 
 async def _system_context(

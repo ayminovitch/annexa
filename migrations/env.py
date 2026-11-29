@@ -8,6 +8,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 import annexa.assessment.infrastructure.orm
+import annexa.compliance.infrastructure.literacy_orm
 import annexa.compliance.infrastructure.orm
 import annexa.compliance.infrastructure.suppliers_orm
 import annexa.compliance.infrastructure.trust_orm

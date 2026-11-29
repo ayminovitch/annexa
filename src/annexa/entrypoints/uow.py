@@ -3,6 +3,11 @@ from typing import Self
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from annexa.assessment.infrastructure.orm import SqlAlchemyAssessmentRepository
+from annexa.compliance.infrastructure.literacy_orm import (
+    SqlAlchemyCompletionRepository,
+    SqlAlchemyLearnerRepository,
+    SqlAlchemyModuleRepository,
+)
 from annexa.compliance.infrastructure.orm import (
     SqlAlchemyIncidentRepository,
     SqlAlchemyTransparencyRepository,
@@ -75,6 +80,9 @@ class AppUnitOfWork(SqlAlchemyUnitOfWork):
         self.suppliers = SqlAlchemySupplierRepository(s, t)
         self.questionnaires = SqlAlchemyQuestionnaireRepository(s, t)
         self.trust = SqlAlchemyTrustRepository(s, t)
+        self.literacy_modules = SqlAlchemyModuleRepository(s, t)
+        self.learners = SqlAlchemyLearnerRepository(s, t)
+        self.completions = SqlAlchemyCompletionRepository(s, t)
 
     async def __aenter__(self) -> Self:
         await super().__aenter__()

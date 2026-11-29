@@ -34,6 +34,9 @@ class OrgFacts:
     suppliers_with_missing: int
     systems_with_evidence: int
     deadlines: list[Deadline] = field(default_factory=list)
+    literacy_modules: int = 0
+    literacy_people: int = 0
+    literacy_percent: int | None = None
 
     def tier_summary(self) -> str:
         parts = [f"{n} {label.lower()}" for label, n in self.by_tier.items() if n]
@@ -214,11 +217,22 @@ def _deadlines(f: OrgFacts) -> tuple[str, bool, tuple[str, ...]]:
 
 
 def _literacy(f: OrgFacts) -> tuple[str, bool, tuple[str, ...]]:
+    if not f.literacy_modules or f.literacy_percent is None:
+        return (
+            f"{PLACEHOLDER}: describe how staff who use or oversee AI systems are trained, as "
+            "Article 4 of the AI Act requires.",
+            True,
+            ("AI literacy",),
+        )
     return (
-        f"{PLACEHOLDER}: describe how staff who use or oversee AI systems are trained, as "
-        "Article 4 of the AI Act requires.",
-        True,
-        (),
+        "People who use or oversee AI systems are assigned AI literacy training for their role, "
+        f"covering {_plural(f.literacy_modules, 'module', 'modules')} such as how AI can fail, our "
+        "rules for AI tools and, where relevant, human oversight of high-risk systems. Training "
+        "is renewed periodically and every completion is recorded. "
+        f"{f.literacy_percent}% of the {f.literacy_people} people currently assigned training "
+        "are up to date.",
+        False,
+        ("AI literacy",),
     )
 
 

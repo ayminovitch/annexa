@@ -6,6 +6,12 @@ from typing import Any, Protocol
 
 import structlog
 
+from annexa.compliance.application.literacy import (
+    CompletionRepository,
+    LearnerRepository,
+    ModuleRepository,
+    literacy_summary,
+)
 from annexa.compliance.application.suppliers import QuestionnaireRepository, SupplierRepository
 from annexa.compliance.application.transparency import TransparencyRepository
 from annexa.compliance.domain.due_diligence import (
@@ -95,6 +101,15 @@ class TrustUnitOfWork(UnitOfWork, Protocol):
     def evidence(self) -> EvidenceRepository: ...
 
     @property
+    def literacy_modules(self) -> ModuleRepository: ...
+
+    @property
+    def learners(self) -> LearnerRepository: ...
+
+    @property
+    def completions(self) -> CompletionRepository: ...
+
+    @property
     def tenants(self) -> TenantRepository: ...
 
     @property
@@ -139,6 +154,7 @@ class PublicTrustPage:
     four_eyes: bool
     signed_evidence: bool
     rulepack_version: str
+    literacy: bool
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -250,6 +266,7 @@ class TrustService:
             systems = [s for s in await self._active(uow) if s.state in _DECIDED]
             published = [s for s in systems if str(s.id) in page.systems]
             evidence = await uow.evidence.last_recorded([s.id for s in published])
+            literacy = await literacy_summary(uow, self._clock.now())
             items = []
             for system in published:
                 record = await uow.suppliers.get(system.id)
@@ -279,6 +296,7 @@ class TrustService:
             four_eyes=self._four_eyes,
             signed_evidence=bool(evidence),
             rulepack_version=self._rulepack.version,
+            literacy=bool(literacy.modules and literacy.people),
         )
 
     async def facts(self, actor: Principal) -> OrgFacts:
@@ -290,6 +308,7 @@ class TrustService:
             records = {r.system_id: r for r in await uow.suppliers.list_all() if r.version}
             latest = await uow.questionnaires.latest_by_system()
             evidence = await uow.evidence.last_recorded([s.id for s in systems])
+            literacy = await literacy_summary(uow, self._clock.now())
             assessed = 0
             with_gaps = 0
             for system in systems:
@@ -327,6 +346,9 @@ class TrustService:
             ),
             systems_with_evidence=len(evidence),
             deadlines=self._deadlines(decided),
+            literacy_modules=literacy.modules,
+            literacy_people=literacy.people,
+            literacy_percent=literacy.percent,
         )
 
     async def draft_answers(self, actor: Principal, text: str) -> DraftSet:

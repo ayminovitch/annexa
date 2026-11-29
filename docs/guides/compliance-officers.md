@@ -63,6 +63,10 @@ Each system page offers drafts of:
 
 Download them in Word to edit, PDF to share, or Markdown to keep in a repository. Every draft lists its gaps at the top. Fill them in with the system's owners and have counsel review the result.
 
+## Train the people who use AI
+
+Article 4 applies to every organisation that uses AI. Under **AI literacy**, add the starter modules, paste the list of people with their groups, and send each person their link. See [AI literacy](literacy.md).
+
 ## Answer customers
 
 When a customer asks how you use AI, send them your [trust page](trust.md), or paste the AI questions from their questionnaire under **Trust** to draft answers from the register.
@@ -76,5 +80,6 @@ If your administrator has connected a language model and loaded the regulation, 
 - [ ] Clear the **Reviews** tab.
 - [ ] Check **Incidents** for anything open or close to its deadline.
 - [ ] Check **Suppliers** for missing answers and reviews that are due.
+- [ ] Check **AI literacy** for people with training to do, and add new joiners.
 - [ ] Look for systems in the *stale* state: their code changed since approval.
 - [ ] Skim the **Audit log** for unexpected changes.

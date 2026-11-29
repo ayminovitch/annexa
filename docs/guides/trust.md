@@ -18,7 +18,7 @@ Only systems with an approved classification can be published.
 The page is public, so it shows only what you choose:
 
 - your organisation's name, headline, introduction and contact address;
-- how you govern AI: that every system is registered and classified under the EU AI Act, that a named person approves every classification (and that two people are needed, if you turned on four-eyes approval), which version of the rules you track, that decisions are recorded in a signed evidence ledger if any system sends evidence, and that suppliers are asked about their AI;
+- how you govern AI: that every system is registered and classified under the EU AI Act, that a named person approves every classification (and that two people are needed, if you turned on four-eyes approval), which version of the rules you track, that decisions are recorded in a signed evidence ledger if any system sends evidence, that people are trained for their role if you track [AI literacy](literacy.md), and that suppliers are asked about their AI;
 - for each published system, its name, your public summary, its risk tier, whether you built it or which supplier provides it, and a note that people are told they are dealing with AI when every Article 50 duty that applies is covered.
 
 It never shows internal descriptions, evidence, assessments, open gaps or incidents. Untick **Publish the trust page** to take it offline straight away.
@@ -40,7 +40,8 @@ Annexa recognises common topics and drafts each answer from your register:
 | Logging and evidence | The audit log and which systems send signed evidence. |
 | Suppliers | Bought systems and the questionnaires suppliers answered. |
 | Deadlines | Upcoming obligations for your approved systems. |
-| Incidents, data use, governance, AI literacy, security | A starting point, with what you need to add. |
+| AI literacy | Your [training modules](literacy.md) and current coverage. |
+| Incidents, data use, governance, security | A starting point, with what you need to add. |
 
 Anything the register can't answer is marked **[Add details]** and highlighted. Read every answer before you send it, then copy answers one by one or download them all as Word or CSV.
 

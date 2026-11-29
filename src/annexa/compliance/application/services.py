@@ -6,6 +6,11 @@ from typing import Any, Protocol
 
 from annexa.assessment.domain.entities import AssessmentStatus
 from annexa.assessment.domain.ports import AssessmentRepository
+from annexa.compliance.application.literacy import (
+    CompletionRepository,
+    LearnerRepository,
+    ModuleRepository,
+)
 from annexa.compliance.application.suppliers import (
     RECORD_FIELDS,
     QuestionnaireRepository,
@@ -76,6 +81,15 @@ class ComplianceUnitOfWork(UnitOfWork, Protocol):
 
     @property
     def trust(self) -> TrustRepository: ...
+
+    @property
+    def literacy_modules(self) -> ModuleRepository: ...
+
+    @property
+    def learners(self) -> LearnerRepository: ...
+
+    @property
+    def completions(self) -> CompletionRepository: ...
 
     @property
     def users(self) -> UserRepository: ...
@@ -307,6 +321,41 @@ class ComplianceService:
             tenant = await uow.tenants.get(actor.tenant_id)
             if tenant is not None:
                 yield line("tenant", {"id": str(tenant.id), "name": tenant.name})
+            for module in await uow.literacy_modules.list_all():
+                yield line(
+                    "literacy_module",
+                    {
+                        "id": module.id,
+                        "title": module.title,
+                        "groups": list(module.groups),
+                        "renewal_months": module.renewal_months,
+                        "revision": module.revision,
+                        "active": module.active,
+                    },
+                )
+            for learner in await uow.learners.list_all():
+                yield line(
+                    "literacy_person",
+                    {
+                        "id": learner.id,
+                        "name": learner.name,
+                        "email": learner.email,
+                        "group": learner.group,
+                        "active": learner.active,
+                    },
+                )
+            for completion in await uow.completions.list_all():
+                yield line(
+                    "literacy_completion",
+                    {
+                        "person_id": completion.learner_id,
+                        "module_id": completion.module_id,
+                        "revision": completion.revision,
+                        "completed_at": completion.completed_at,
+                        "method": completion.method.value,
+                        "note": completion.note,
+                    },
+                )
             trust_page = await uow.trust.get()
             if trust_page is not None:
                 yield line(

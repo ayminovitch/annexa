@@ -65,3 +65,11 @@ async def registration_docx_response(export: dict[str, Any], system_name: str) -
         media_type=DOCX_MEDIA_TYPE,
         headers={"Content-Disposition": disposition(f"{slug(system_name)}-annex-viii.docx")},
     )
+
+
+def csv_safe(value: str) -> str:
+    return f"'{value}" if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+
+
+def learn_url(base: str, token: str) -> str:
+    return f"{base.rstrip('/')}/learn/{token}"

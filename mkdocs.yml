@@ -81,6 +81,7 @@ nav:
       - Auditors: guides/auditors.md
       - Article 50 transparency: guides/article-50.md
       - AI you buy: guides/suppliers.md
+      - AI literacy: guides/literacy.md
       - Trust page and customer questions: guides/trust.md
       - Drift checks in CI: ci-integration.md
   - Run it:

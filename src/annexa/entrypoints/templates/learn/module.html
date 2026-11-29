@@ -1,0 +1,32 @@
+{% extends "console/gate.html" %}
+{% block title %}{{ item.module.title }}{% endblock %}
+{% block body_class %}gate gate-wide{% endblock %}
+{% block head_extra %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block content %}
+<article class="supplier-form learn-module" aria-labelledby="mod-title">
+  <p class="crumb"><a href="/learn/{{ token }}">All your training</a></p>
+  <h1 id="mod-title">{{ item.module.title }}</h1>
+  {% if item.module.summary %}<p class="lede">{{ item.module.summary }}</p>{% endif %}
+  {% for block in item.module.body.split("\n\n") if block.strip() %}
+  {% set lines = block.strip().split("\n", 1) %}
+  {% if lines|length == 2 and lines[0]|length < 80 %}
+  <h2>{{ lines[0] }}</h2>
+  <p>{{ lines[1] }}</p>
+  {% else %}
+  <p>{{ block }}</p>
+  {% endif %}
+  {% endfor %}
+  {% if item.module.url %}
+  <p><a class="button" href="{{ item.module.url }}" target="_blank" rel="noopener noreferrer">Open the course material</a></p>
+  {% endif %}
+  {% if item.status.value == "done" %}
+  <p class="ledger-verdict ok">You completed this on {{ item.completed_at.strftime("%-d %B %Y") }}.</p>
+  {% else %}
+  <form method="post" action="/learn/{{ token }}/modules/{{ item.module.id }}" class="stack attest">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="check"><input type="checkbox" required> I have read and understood this module</label>
+    <button type="submit">Mark as done</button>
+  </form>
+  {% endif %}
+</article>
+{% endblock %}

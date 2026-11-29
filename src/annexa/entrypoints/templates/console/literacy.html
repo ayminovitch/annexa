@@ -1,0 +1,155 @@
+{% extends "console/base.html" %}
+{% block title %}AI literacy{% endblock %}
+{% block section %}AI literacy{% endblock %}
+{% block content %}
+{% set manage = can("users:manage") or can("systems:approve") %}
+<section class="hero compact" aria-labelledby="lit-title">
+  <h1 id="lit-title">AI literacy</h1>
+  <p>Article 4 of the AI Act asks every organisation that builds or uses AI to take measures so that the people working with it understand it well enough. Give each person the training their role needs, and keep a record of who completed it.</p>
+</section>
+
+{% if issued_link %}
+<section class="sheet reveal" aria-labelledby="link-title">
+  <h2 id="link-title">Send this link to {{ issued_link.learner.name }}</h2>
+  <p>It replaces any earlier link for {{ issued_link.learner.email }} and is shown once.</p>
+  <div class="supplier-link">
+    <input readonly value="{{ issued_link.url }}" aria-label="Training link">
+    <button type="button" class="secondary" data-copy="{{ issued_link.url }}">Copy</button>
+  </div>
+</section>
+{% endif %}
+
+<section class="sheet" aria-labelledby="cov-title">
+  <h2 id="cov-title">Coverage</h2>
+  {% if literacy.percent is none %}
+  <p class="empty">{% if not literacy.modules %}Add training modules, then the people who need them.{% else %}Add the people who work with AI to see coverage.{% endif %}</p>
+  {% else %}
+  <p class="big-number">{{ literacy.percent }}%</p>
+  <p>of {{ literacy.active_people|selectattr("items")|list|length }} people are up to date with all their training.</p>
+  {% for c in literacy.coverage if c.module.active %}
+  <div class="literacy-bar">
+    <span>{{ c.module.title }}</span>
+    <span class="cov-bar" aria-hidden="true"><i style="width: {{ (100 * c.done / c.required)|round|int if c.required else 0 }}%"></i></span>
+    <span>{{ c.done }}/{{ c.required }}</span>
+  </div>
+  {% endfor %}
+  <p><a href="/console/literacy/records.csv">Download every completion as CSV</a></p>
+  {% endif %}
+</section>
+
+<section class="sheet" aria-labelledby="modules-title">
+  <div class="section-head">
+    <h2 id="modules-title">Training modules</h2>
+    {% if manage %}
+    <form method="post" action="/console/literacy/starter">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" class="secondary">Add starter modules</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if not literacy.modules %}
+  <p class="empty">No modules yet. The starter modules cover AI and the AI Act, using AI tools at work, and overseeing high-risk AI. Edit them to fit your organisation.</p>
+  {% endif %}
+  {% for m in literacy.modules %}
+  <details class="module-edit">
+    <summary>{{ m.title }}{% if not m.active %} (archived){% endif %} <span class="optional">{{ m.groups|join(", ") if m.groups else "Everyone" }}{% if m.renewal_months %} · renew every {{ m.renewal_months }} months{% endif %}</span></summary>
+    {% if manage %}
+    <form method="post" action="/console/literacy/modules/{{ m.id }}" class="grid-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="version" value="{{ m.version }}">
+      {% with prefix = m.id %}{% include "partials/module_fields.html" %}{% endwith %}
+      <div class="field wide">
+        <label class="check"><input type="checkbox" name="retrain"> Ask everyone to complete it again</label>
+        <label class="check"><input type="checkbox" name="active" value="on"{% if m.active %} checked{% endif %}> Assigned</label>
+        <input type="hidden" name="active" value="off">
+      </div>
+      <div class="actions"><button type="submit">Save module</button></div>
+    </form>
+    {% else %}
+    <p>{{ m.summary }}</p>
+    {% endif %}
+  </details>
+  {% endfor %}
+  {% if manage %}
+  <details class="module-edit">
+    <summary>Add a module</summary>
+    <form method="post" action="/console/literacy/modules" class="grid-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% with prefix = "new", m = None %}{% include "partials/module_fields.html" %}{% endwith %}
+      <div class="actions"><button type="submit">Add module</button></div>
+    </form>
+  </details>
+  {% endif %}
+</section>
+
+<section class="sheet" aria-labelledby="people-title">
+  <div class="section-head">
+    <h2 id="people-title">People</h2>
+    {% if manage and literacy.active_people %}
+    <form method="post" action="/console/literacy/links">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" class="secondary">Download links for everyone</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if literacy.people %}
+  <p class="hint">Each person gets a personal link to read their modules and confirm them, without an account. Downloading links for everyone replaces earlier links; use the CSV for a mail merge.</p>
+  <div class="register-scroll">
+    <table class="register">
+      <thead><tr><th scope="col">Person</th><th scope="col">Group</th><th scope="col">Training</th><th scope="col">Actions</th></tr></thead>
+      <tbody>
+        {% for p in literacy.people %}
+        <tr>
+          <td class="name">{{ p.learner.name }}<br><span class="muted">{{ p.learner.email }}</span></td>
+          <td data-label="Group"><div class="cell">{{ p.learner.group or "None" }}</div></td>
+          <td data-label="Training"><div class="cell">
+            {% if not p.learner.active %}<span class="muted">Inactive</span>
+            {% elif not p.items %}<span class="muted">Nothing assigned</span>
+            {% elif p.complete %}Up to date
+            {% else %}<span class="danger-text">{{ p.outstanding|length }} to do</span>: {{ p.outstanding|map(attribute="module.title")|join(", ") }}{% endif %}
+          </div></td>
+          <td data-label="Actions"><div class="cell inline-actions">
+            {% if manage %}
+            {% if p.learner.active %}
+            <form method="post" action="/console/literacy/links"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="learner_id" value="{{ p.learner.id }}"><button type="submit" class="link-button">{{ "New link" if p.learner.token_hash else "Create link" }}</button></form>
+            {% endif %}
+            <form method="post" action="/console/literacy/people/{{ p.learner.id }}/active"><input type="hidden" name="csrf" value="{{ csrf }}">{% if not p.learner.active %}<input type="hidden" name="active" value="on">{% endif %}<button type="submit" class="link-button">{{ "Deactivate" if p.learner.active else "Reactivate" }}</button></form>
+            {% endif %}
+          </div></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">No people yet.</p>
+  {% endif %}
+
+  {% if manage %}
+  <form method="post" action="/console/literacy/people" class="stack people-import">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="people">Add people, one per line: name, e-mail, group</label>
+    <textarea id="people" name="people" rows="4" required placeholder="Sam Lee, sam@example.com, HR&#10;Ana Ruiz, ana@example.com, Engineering"></textarea>
+    <p class="hint">Paste from a spreadsheet. Existing e-mail addresses are updated, not duplicated. Modules for a group apply to everyone in it; modules without groups apply to everyone.</p>
+    <button type="submit">Add people</button>
+  </form>
+  {% endif %}
+</section>
+
+{% if manage and literacy.people and literacy.modules %}
+<section class="sheet" aria-labelledby="record-title">
+  <h2 id="record-title">Record training done elsewhere</h2>
+  <p>If someone completed equivalent training in another system or in person, record it here.</p>
+  <form method="post" action="/console/literacy/completions" class="grid-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="field"><label for="rec-person">Person</label>
+      <select id="rec-person" name="learner_id" required>{% for p in literacy.active_people %}<option value="{{ p.learner.id }}">{{ p.learner.name }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="rec-module">Module</label>
+      <select id="rec-module" name="module_id" required>{% for m in literacy.modules if m.active %}<option value="{{ m.id }}">{{ m.title }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="rec-date">Completed on</label><input id="rec-date" name="completed_on" type="date" required max="{{ today.isoformat() }}" value="{{ today.isoformat() }}"></div>
+    <div class="field wide"><label for="rec-note">Evidence <span class="optional">optional</span></label><input id="rec-note" name="note" maxlength="500" placeholder="Workshop on 12 March, certificate in HR file"></div>
+    <div class="actions"><button type="submit">Record completion</button></div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

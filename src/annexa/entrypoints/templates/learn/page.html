@@ -1,0 +1,37 @@
+{% extends "console/gate.html" %}
+{% block title %}AI training{% endblock %}
+{% block body_class %}gate gate-wide{% endblock %}
+{% block head_extra %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block content %}
+<section class="supplier-form" aria-labelledby="learn-title">
+  {% if not page %}
+  <h1 id="learn-title">Link not valid</h1>
+  <p>This training link has been replaced or switched off. Ask the person who sent it for a new one.</p>
+  {% else %}
+  {% set p = page.progress %}
+  <h1 id="learn-title">AI training for {{ p.learner.name }}</h1>
+  <p class="lede">{{ page.organisation }} asks everyone who works with AI to understand how to use it well. This is part of what the EU AI Act calls AI literacy.</p>
+  {% if done_module %}<p class="ledger-verdict ok" role="status">Thank you, that's recorded.</p>{% endif %}
+  {% if not p.items %}
+  <p class="empty">Nothing is assigned to you right now.</p>
+  {% else %}
+  <p>{% if p.complete %}You're up to date.{% else %}{{ p.outstanding|length }} of {{ p.items|length }} {{ "module needs" if p.outstanding|length == 1 else "modules need" }} your attention.{% endif %}</p>
+  <ul class="learn-list">
+    {% for i in p.items %}
+    <li>
+      <div>
+        <h2><a href="/learn/{{ token }}/modules/{{ i.module.id }}">{{ i.module.title }}</a></h2>
+        {% if i.module.summary %}<p>{{ i.module.summary }}</p>{% endif %}
+      </div>
+      <p class="learn-state learn-{{ i.status.value }}">
+        {% if i.status.value == "done" %}Done {{ i.completed_at.strftime("%-d %b %Y") }}{% if i.expires_at %}, renew by {{ i.expires_at.strftime("%-d %b %Y") }}{% endif %}
+        {% elif i.status.value == "expired" %}Due again
+        {% else %}To do{% endif %}
+      </p>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

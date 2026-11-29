@@ -16,6 +16,8 @@ Each member of an organisation has one role. Owners can add and deactivate membe
 | `api_keys:manage` Create and revoke API keys | ✓ | ✓ | | | |
 | `integrations:manage` CI webhooks, notifications and single sign-on | ✓ | ✓ | | | |
 
+AI literacy training is managed by owners, admins and compliance officers, and visible to everyone.
+
 Admins run the organisation but can't approve classifications, so the people who decide compliance questions are named.
 
 Only the owner can export or delete the whole organisation.
