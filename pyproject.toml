@@ -146,6 +146,7 @@ name = "Domain stays free of frameworks"
 type = "forbidden"
 source_modules = [
     "annexa.shared.domain",
+    "annexa.rules.domain",
     "annexa.identity.domain",
     "annexa.inventory.domain",
     "annexa.assessment.domain",

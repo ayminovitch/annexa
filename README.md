@@ -41,10 +41,12 @@ flowchart LR
     end
     subgraph Runtime["Your AI system"]
         SDK["annexa-sdk"]
+        OTEL["OpenTelemetry<br/>gen_ai spans"]
     end
     SCAN -->|CycloneDX AI-BOM| WH -->|AI components changed| REG
     REG --> ASSESS --> RULES
     SDK -->|redacted decisions| LEDGER --> COMP
+    OTEL -->|OTLP traces| LEDGER
     REG --> OUTBOX
 ```
 
@@ -64,7 +66,7 @@ flowchart LR
 | **Obligations** | Rule pack `2026.3.0`: 19 obligations across Articles 4, 5, 6, 8–17, 26, 27, 43, 48–50, 53, 72 and 73, each with its date under the Omnibus and a EUR-Lex link. When the pack changes, the review queue lists systems decided under an older version. |
 | **Serious incidents** | Article 73 incidents with the reporting clock computed from awareness: 15 days, 10 after a death, 2 for critical infrastructure or widespread infringements. Overdue incidents raise an alert. |
 | **Registration and documents** | Annex IV, Article 27 FRIA and Article 50 notice drafts built from recorded facts, downloadable as Word, PDF or Markdown, plus Annex VIII registration data as Word or JSON with a list of missing fields. Gaps are listed at the top of each draft, never filled with boilerplate. |
-| **AI you buy** | A catalogue of common AI tools (assistants, help-desk agents, recruitment, translation, image and voice) adds a bought tool in one click. Suppliers answer a questionnaire through a 30-day link without an account; the questions follow the system's approved risk tier, missing answers are flagged, and answers are due for review after a year. |
+| **AI you buy** | A catalogue of 14 common AI tools (assistants, coding, help-desk agents, meetings, recruitment, sales, translation, image and voice) adds a bought tool in one click. Suppliers answer a questionnaire through a 30-day link without an account; the questions follow the system's approved risk tier, missing answers are flagged, and answers are due for review after a year. |
 | **AI literacy** | Article 4 training: three starter modules, custom modules with groups and renewal periods, people imported from a spreadsheet, personal links where each person reads and confirms their modules without an account, completions recorded from other systems, coverage by module, and a CSV of every completion. |
 | **Post-market monitoring** | OTLP/HTTP JSON ingestion at `/otlp/v1/traces` turns `gen_ai.*` spans into ledger entries without code changes, keeping only metadata and redacting personal data. Each system gets a 12-week report and alerts when overrides rise, outcomes shift, latency grows, evidence stops, or a group's favourable-outcome rate falls below four-fifths of the best. A daily job sends `monitoring.alert` when alerts change. |
 | **Trust page** | An opt-in public page per organisation lists the AI systems it chooses, with a public summary, risk tier, supplier and Article 50 status, plus how classifications are governed. Never shows descriptions, evidence or gaps. A drafting tool answers the AI questions in customer due-diligence questionnaires from the register, marks what needs human input, optionally polishes the wording with the configured model, and exports to Word or CSV. |
@@ -89,7 +91,7 @@ flowchart LR
 | Area | What it does |
 | --- | --- |
 | **Home** | Each person lands on a deck of the tasks that need them, built from the records: reviews, Article 50 gaps, supplier answers, missing evidence, monitoring alerts, incident deadlines, training, regulation changes and dates within three weeks. One card at a time, most urgent first, each with why it matters and how many readiness points it adds. **E** acts, **S** snoozes to Monday, **H** hands it to a colleague. A daily goal ring, the road to the next deadline through four stages (Registered, Classified, Evidenced, Audit-ready) and eight weeks of team momentum from the audit log. |
-| **Web console** | Server-rendered Home, register, system pages, review queue, incidents, Ask the Act, audit log and settings, grouped under Home, Systems, People, Reports, Ask the Act and Settings. Cookie sessions with refresh, CSRF double-submit plus Fetch Metadata checks, no third-party scripts. |
+| **Web console** | Server-rendered pages for everything above, in a sidebar grouped as Home, Systems (register, reviews, incidents), People (AI literacy, suppliers), Reports (frameworks, trust page, regulation watch, audit log), Ask the Act and Settings. Cookie sessions with refresh, CSRF double-submit plus Fetch Metadata checks, no third-party scripts. |
 | **Identity** | Argon2id passwords, 15-minute access tokens re-checked against the user on every request, rotating refresh tokens with reuse detection, password reset by e-mail, TOTP two-step sign-in with recovery codes, and per-organisation OIDC single sign-on with PKCE. Five roles, eleven permissions, scoped API keys. |
 | **Tenant isolation** | Explicit tenant in every unit of work, tenant filters in every repository, and PostgreSQL row-level security with a non-superuser application role ([ADR 0002](docs/adr/0002-tenant-isolation.md)). |
 | **Audit and GDPR** | Append-only audit log of every change with actor, IP and request id. User erasure, a full organisation export as NDJSON, and organisation deletion with typed confirmation. |
@@ -177,18 +179,20 @@ flowchart TB
 
 ```
 src/annexa/
-  shared/          kernel, unit of work, audit trail, signing, LLM ports, safe HTTP
+  shared/          kernel, unit of work, audit trail, signing, secret encryption, LLM ports, safe HTTP
   identity/        tenants, users, sessions, MFA, OIDC, roles, API keys
   inventory/       AI system aggregate
   assessment/      screening, assessments, LangGraph workflow
-  compliance/      incidents, registration export, rule pack impact, GDPR tooling
+  compliance/      Home, incidents, Article 50, suppliers, AI literacy, monitoring,
+                   trust page, framework mapping, Slack approvals, GDPR tooling
   rules/           rule pack schema and engine
   evidence/        ledger, checkpoints, retention, verification
-  notifications/   outbox, targets, channel senders
+  notifications/   outbox, targets, channel senders, tickets, Slack app
   drift/           AI-BOM diffing, baselines, CI webhook
-  regulation/      EUR-Lex parsing, retrieval, grounded answers
-  documents/       compliance document builders
+  regulation/      EUR-Lex parsing, retrieval, grounded answers, regulation watch
+  documents/       compliance document builders, signed audit packs
   evals/           classification evaluation
+  config/          settings
   entrypoints/     API, console, CLI, MCP server, worker, telemetry
 packages/
   annexa-scanner/     standalone scanner CLI and GitHub Action
