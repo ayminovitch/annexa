@@ -1,0 +1,53 @@
+{% extends "console/gate.html" %}
+{% block title %}Supplier questionnaire{% endblock %}
+{% block body_class %}gate gate-wide{% endblock %}
+{% block head_extra %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block content %}
+<section class="supplier-form" aria-labelledby="sq-title">
+  {% if not questionnaire %}
+  <h1 id="sq-title">Link not valid</h1>
+  <p>{{ error }} Ask your customer to send you a new one.</p>
+  {% else %}
+  {% set q = questionnaire %}
+  <h1 id="sq-title">{{ q.organisation }} asks about {{ q.product or q.system_name }}</h1>
+  <p class="lede">{{ q.organisation }} uses {{ q.product or "your product" }}{% if q.supplier_name %} from {{ q.supplier_name }}{% endif %} and is recording it in its register of AI systems under the EU AI Act. Your answers help them meet their duties as a deployer. They see exactly what you write here.</p>
+
+  {% if sent %}
+  <p class="ledger-verdict ok" role="status">Thank you. Your answers were sent to {{ q.organisation }}.</p>
+  {% elif q.status.value == "answered" %}
+  <p class="ledger-verdict ok" role="status">This questionnaire was answered{% if q.respondent %} by {{ q.respondent }}{% endif %}. Ask {{ q.organisation }} for a new link to update the answers.</p>
+  {% elif q.status.value != "sent" %}
+  <p class="ledger-verdict broken" role="status">This link has {{ "expired" if q.status.value == "expired" else "been withdrawn" }}. Ask {{ q.organisation }} for a new one.</p>
+  {% endif %}
+
+  {% if error %}<p class="field-error" role="alert">{{ error }}</p>{% endif %}
+
+  {% if q.status.value == "sent" and not sent %}
+  <p class="hint">Answer what you can. Linking to existing documentation is fine. The link works until {{ q.expires_at.strftime("%-d %B %Y") }}.</p>
+  <form method="post" action="/supplier/{{ token }}" class="stack answers">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for item in q.questions %}
+    <div class="question">
+      <label for="q-{{ item.key }}">{{ item.text }}{% if item.key == "notes" %} <span class="optional">optional</span>{% endif %}</label>
+      <p class="hint" id="h-{{ item.key }}">{{ item.help }}{% if item.article %} ({{ item.article }}){% endif %}</p>
+      {% if item.kind.value == "url" %}
+      <input id="q-{{ item.key }}" name="{{ item.key }}" type="url" maxlength="4000" placeholder="https://" aria-describedby="h-{{ item.key }}" value="{{ (draft or {}).get(item.key, '') }}">
+      {% else %}
+      <textarea id="q-{{ item.key }}" name="{{ item.key }}" rows="3" maxlength="4000" aria-describedby="h-{{ item.key }}">{{ (draft or {}).get(item.key, '') }}</textarea>
+      {% endif %}
+    </div>
+    {% endfor %}
+    <label for="respondent">Your name and role</label>
+    <input id="respondent" name="respondent" required maxlength="200" autocomplete="name" placeholder="Sam Lee, Trust and compliance lead" value="{{ draft_respondent or '' }}">
+    <button type="submit">Send answers to {{ q.organisation }}</button>
+  </form>
+  {% elif q.answers %}
+  <dl class="answer-list">
+    {% for item in q.questions %}{% if q.answers.get(item.key) %}
+    <dt>{{ item.text }}</dt><dd>{{ q.answers[item.key] }}</dd>
+    {% endif %}{% endfor %}
+  </dl>
+  {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

@@ -80,6 +80,7 @@ nav:
       - Engineers: guides/engineers.md
       - Auditors: guides/auditors.md
       - Article 50 transparency: guides/article-50.md
+      - AI you buy: guides/suppliers.md
       - Drift checks in CI: ci-integration.md
   - Run it:
       - Operations: operations.md

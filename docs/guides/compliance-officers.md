@@ -14,6 +14,8 @@ For each one, use **Add a system** on the register page. Write the description f
 - Who uses it, and who is affected by it?
 - Does a person check its output before anything happens?
 
+For tools you buy, start from the catalogue under **Bought a tool? Start from a common one**, then ask the supplier for the information you need as a deployer. See [AI you buy](suppliers.md).
+
 Engineers can find systems you missed with the code scanner. Ask them to add [drift checks](../ci-integration.md) to your repositories.
 
 ## Review screenings
@@ -69,5 +71,6 @@ If your administrator has connected a language model and loaded the regulation, 
 
 - [ ] Clear the **Reviews** tab.
 - [ ] Check **Incidents** for anything open or close to its deadline.
+- [ ] Check **Suppliers** for missing answers and reviews that are due.
 - [ ] Look for systems in the *stale* state: their code changed since approval.
 - [ ] Skim the **Audit log** for unexpected changes.

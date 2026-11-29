@@ -35,6 +35,9 @@ Access tokens
 | `/systems/{id}/documents/{type}` | Annex IV, FRIA and Article 50 drafts as Markdown, Word or PDF. |
 | `/systems/{id}/registration` | Annex VIII registration data as JSON or Word. |
 | `/systems/{id}/transparency` | Article 50 answers, findings and notices. |
+| `/catalog/ai-tools`, `/systems/from-catalog` | The catalogue of common AI tools, and adding one to the register. |
+| `/systems/{id}/supplier` | Supplier details, the questionnaire link and the supplier's answers. |
+| `/suppliers` | Every bought system with its questionnaire status. |
 | `/evidence` | Record runtime decisions in the ledger. |
 | `/systems/{id}/ledger/verify` | Verify a system's evidence chain and checkpoints. |
 | `/incidents` | Article 73 serious incidents. |

@@ -1,0 +1,14 @@
+<form method="get" action="/console#add-title" class="catalog-picker">
+  <div class="field">
+    <label for="add">Bought a tool? Start from a common one</label>
+    <select id="add" name="add">
+      <option value="">Choose a tool</option>
+      {% for category, entries in catalog.categories() %}
+      <optgroup label="{{ category }}">
+        {% for entry in entries %}<option value="{{ entry.key }}"{% if prefill and prefill.key == entry.key %} selected{% endif %}>{{ entry.name }} ({{ entry.vendor }})</option>{% endfor %}
+      </optgroup>
+      {% endfor %}
+    </select>
+  </div>
+  <button type="submit" class="secondary">Use this tool</button>
+</form>

@@ -1,0 +1,119 @@
+version: "2026.11"
+note: >-
+  Common AI tools that organisations buy rather than build. Each entry pre-fills a register
+  entry with a typical use; edit the description to match how you actually use the tool,
+  because the use decides the risk tier, not the product.
+tools:
+  - key: chatgpt-enterprise
+    name: ChatGPT Enterprise
+    vendor: OpenAI
+    website: https://openai.com/chatgpt/enterprise/
+    category: General assistant
+    description: >-
+      Staff use ChatGPT Enterprise to draft, summarise, translate and research. People review
+      every output before using it. It is not used to make decisions about individuals.
+  - key: microsoft-365-copilot
+    name: Microsoft 365 Copilot
+    vendor: Microsoft
+    website: https://www.microsoft.com/microsoft-365/copilot
+    category: General assistant
+    description: >-
+      Staff use Copilot in Word, Outlook, Teams and Excel to draft documents and e-mails,
+      summarise meetings and analyse spreadsheets. People review every output. It is not used
+      to make decisions about individuals.
+  - key: gemini-workspace
+    name: Gemini in Google Workspace
+    vendor: Google
+    website: https://workspace.google.com/solutions/ai/
+    category: General assistant
+    description: >-
+      Staff use Gemini in Gmail, Docs and Meet to draft, summarise and take meeting notes.
+      People review every output. It is not used to make decisions about individuals.
+  - key: github-copilot
+    name: GitHub Copilot
+    vendor: GitHub
+    website: https://github.com/features/copilot
+    category: Software development
+    description: >-
+      Engineers use GitHub Copilot to suggest code and explain changes in their editor and on
+      pull requests. Engineers review and test all suggested code.
+  - key: deepl
+    name: DeepL
+    vendor: DeepL
+    website: https://www.deepl.com/
+    category: Translation and writing
+    description: >-
+      Staff use DeepL to translate and rewrite documents and e-mails. People review the
+      translations before sending them.
+  - key: grammarly
+    name: Grammarly
+    vendor: Grammarly
+    website: https://www.grammarly.com/business
+    category: Translation and writing
+    description: >-
+      Staff use Grammarly to check and rewrite their own text. Suggestions are accepted or
+      rejected by the writer.
+  - key: otter
+    name: Otter.ai
+    vendor: Otter.ai
+    website: https://otter.ai/
+    category: Meetings
+    description: >-
+      Staff use Otter.ai to record, transcribe and summarise internal and customer meetings.
+      Participants are told the meeting is being transcribed.
+  - key: intercom-fin
+    name: Fin
+    vendor: Intercom
+    website: https://www.intercom.com/fin
+    category: Customer service
+    description: >-
+      Fin answers customer questions in the chat on our website and in our app, using our
+      help centre articles, and hands the conversation to a human agent on request.
+  - key: zendesk-ai-agents
+    name: Zendesk AI agents
+    vendor: Zendesk
+    website: https://www.zendesk.com/service/ai/
+    category: Customer service
+    description: >-
+      Zendesk AI agents answer customer messages by chat and e-mail, suggest replies to our
+      support agents and route tickets to the right team.
+  - key: salesforce-agentforce
+    name: Agentforce
+    vendor: Salesforce
+    website: https://www.salesforce.com/agentforce/
+    category: Sales and CRM
+    description: >-
+      Agentforce drafts sales e-mails, summarises customer records and answers customer
+      questions on our website. Sales staff review messages before they are sent.
+  - key: hirevue
+    name: HireVue
+    vendor: HireVue
+    website: https://www.hirevue.com/
+    category: Recruitment
+    description: >-
+      Candidates record video interviews and complete assessments in HireVue. The results
+      are used by our recruiters to decide which candidates move to the next round.
+  - key: workday-recruiting
+    name: Workday Recruiting
+    vendor: Workday
+    website: https://www.workday.com/en-us/products/talent-management/talent-acquisition.html
+    category: Recruitment
+    description: >-
+      Recruiters use AI features in Workday Recruiting that match candidates to open roles and
+      rank applications. Recruiters decide who is invited to interview.
+  - key: midjourney
+    name: Midjourney
+    vendor: Midjourney
+    website: https://www.midjourney.com/
+    category: Image generation
+    description: >-
+      The marketing team uses Midjourney to generate images for social media posts, adverts
+      and our website. Published images are not presented as photographs of real events.
+  - key: elevenlabs
+    name: ElevenLabs
+    vendor: ElevenLabs
+    website: https://elevenlabs.io/
+    category: Voice generation
+    description: >-
+      We use ElevenLabs to generate spoken voice-overs for product videos and to voice our
+      phone menu. No real person's voice is cloned.

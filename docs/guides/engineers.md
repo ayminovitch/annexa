@@ -89,7 +89,7 @@ In GitHub Actions, the Annexa action posts a signed AI-BOM on every pull request
 
 ## Get notified
 
-Owners and admins can add notification targets for Slack, Microsoft Teams, e-mail or a webhook through `/integrations/notification-targets`. Annexa sends `assessment.requested`, `system.approved`, `assessment.rejected`, `system.stale`, `system.retired`, `drift.detected` and `incident.opened` through a transactional outbox, with retries and dead-lettering. Each webhook request carries the event name in `X-Annexa-Event` and the message id in `Idempotency-Key`, so you can drop duplicates.
+Owners and admins can add notification targets for Slack, Microsoft Teams, e-mail or a webhook through `/integrations/notification-targets`. Annexa sends `assessment.requested`, `system.approved`, `assessment.rejected`, `system.stale`, `system.retired`, `drift.detected`, `incident.opened` and `supplier.responded` through a transactional outbox, with retries and dead-lettering. Each webhook request carries the event name in `X-Annexa-Event` and the message id in `Idempotency-Key`, so you can drop duplicates.
 
 ## Article 50 checks in your pipeline
 

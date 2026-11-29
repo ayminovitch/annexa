@@ -6,6 +6,11 @@ from typing import Any, Protocol
 
 from annexa.assessment.domain.entities import AssessmentStatus
 from annexa.assessment.domain.ports import AssessmentRepository
+from annexa.compliance.application.suppliers import (
+    RECORD_FIELDS,
+    QuestionnaireRepository,
+    SupplierRepository,
+)
 from annexa.compliance.application.transparency import (
     BOOLEAN_FIELDS,
     TEXT_FIELDS,
@@ -61,6 +66,12 @@ class ComplianceUnitOfWork(UnitOfWork, Protocol):
 
     @property
     def transparency(self) -> TransparencyRepository: ...
+
+    @property
+    def suppliers(self) -> SupplierRepository: ...
+
+    @property
+    def questionnaires(self) -> QuestionnaireRepository: ...
 
     @property
     def users(self) -> UserRepository: ...
@@ -330,6 +341,31 @@ class ComplianceService:
                             **{name: getattr(profile, name) for name in TRANSPARENCY_FIELDS},
                             "content_types": sorted(c.value for c in profile.content_types),
                             "marking_method": profile.marking_method.value,
+                        },
+                    )
+                supplier = await uow.suppliers.get(system.id)
+                if supplier is not None:
+                    yield line(
+                        "supplier_record",
+                        {
+                            "system_id": str(system.id),
+                            "version": supplier.version,
+                            "updated_at": supplier.updated_at,
+                            **{name: getattr(supplier, name) for name in RECORD_FIELDS},
+                            "catalog_key": supplier.catalog_key,
+                        },
+                    )
+                questionnaire = await uow.questionnaires.latest_for(system.id)
+                if questionnaire is not None and questionnaire.answered_at is not None:
+                    yield line(
+                        "supplier_questionnaire",
+                        {
+                            "id": questionnaire.id,
+                            "system_id": str(system.id),
+                            "tier": questionnaire.tier,
+                            "respondent": questionnaire.respondent,
+                            "answered_at": questionnaire.answered_at,
+                            "answers": questionnaire.answers,
                         },
                     )
                 for assessment in await uow.assessments.list_for_system(system.id):

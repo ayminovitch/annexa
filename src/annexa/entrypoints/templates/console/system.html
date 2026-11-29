@@ -141,6 +141,90 @@
     {% endif %}
   </section>
 
+  <section class="sheet" aria-labelledby="supplier-title">
+    <div class="section-head">
+      <h2 id="supplier-title">Supplier</h2>
+      {% if supplier.is_bought %}<a href="/console/suppliers">All suppliers</a>{% endif %}
+    </div>
+    {% if questionnaire_link %}
+    <div class="reveal" role="status">
+      <p><strong>Send this link to {{ supplier.record.supplier_name }}.</strong> It is shown once and works for 30 days. Anyone with it can answer, so send it only to your contact.</p>
+      <div class="supplier-link">
+        <input id="q-link" readonly value="{{ questionnaire_link }}" aria-label="Questionnaire link">
+        <button type="button" class="secondary" data-copy="{{ questionnaire_link }}">Copy</button>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if supplier.is_bought %}
+    {% set q = supplier.questionnaire %}
+    <p>
+      <strong>{{ supplier.record.product or system.name }}</strong> from <strong>{{ supplier.record.supplier_name }}</strong>{% if supplier.record.website %} · <a href="{{ supplier.record.website }}" rel="noopener noreferrer" target="_blank">website</a>{% endif %}{% if supplier.record.contract_owner %} · contract owner {{ supplier.record.contract_owner }}{% endif %}
+    </p>
+    {% if not q %}
+    <p class="empty">No questionnaire sent yet. Ask the supplier how the product uses AI and what they provide for your duties as a deployer.</p>
+    {% elif supplier.status.value == "sent" %}
+    <p role="status">Questionnaire sent {{ q.created_at.strftime("%-d %B %Y") }}{% if q.recipient_email %} to {{ q.recipient_email }}{% endif %}. The link works until {{ q.expires_at.strftime("%-d %B %Y") }}.</p>
+    {% elif supplier.status.value == "answered" %}
+    <p class="ledger-verdict {{ 'broken' if supplier.missing or supplier.review_overdue else 'ok' }}" role="status">
+      Answered {{ q.answered_at.strftime("%-d %B %Y") }} by {{ q.respondent }}.
+      {% if supplier.missing %}{{ supplier.missing|length }} {{ "answer is" if supplier.missing|length == 1 else "answers are" }} missing for this system's risk tier.{% endif %}
+      {% if supplier.review_overdue %}Due for review since {{ supplier.review_due.strftime("%-d %B %Y") }}.{% elif supplier.review_due %}Review by {{ supplier.review_due.strftime("%-d %B %Y") }}.{% endif %}
+    </p>
+    <details class="answers-detail">
+      <summary>Read the answers</summary>
+      <dl class="answer-list">
+        {% for item in supplier.questions %}{% if q.answers.get(item.key) or item.key != "notes" %}
+        <dt>{{ item.text }}{% if item.article %} <span class="optional">{{ item.article }}</span>{% endif %}</dt>
+        {% if q.answers.get(item.key) %}<dd>{{ q.answers[item.key] }}</dd>{% else %}<dd class="answer-missing">Not answered</dd>{% endif %}
+        {% endif %}{% endfor %}
+      </dl>
+    </details>
+    {% else %}
+    <p class="ledger-verdict broken" role="status">The last questionnaire link {{ "expired" if supplier.status.value == "expired" else "was withdrawn" }} without an answer.</p>
+    {% endif %}
+
+    {% if can("systems:write") %}
+    <div class="split supplier-actions">
+      <form method="post" action="/console/systems/{{ system.id }}/supplier/questionnaire" class="stack">
+        <h3>{{ "Send a new questionnaire" if q else "Ask the supplier" }}</h3>
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label for="recipient_email">Supplier contact <span class="optional">optional</span></label>
+        <input id="recipient_email" name="recipient_email" type="email" maxlength="254" value="{{ supplier.record.contact_email or '' }}">
+        <p class="hint">{% if system.state.value in ["approved", "stale"] %}Asks the questions a {{ tier_labels.get(system.risk_tier.value, system.risk_tier.value)|lower }} system needs.{% else %}Asks the core questions. Approve the classification first to add the questions its risk tier needs.{% endif %}{% if supplier.status and supplier.status.value == "sent" %} Sending a new one withdraws the open link.{% endif %}</p>
+        <button type="submit">Create questionnaire link</button>
+      </form>
+      {% if supplier.status and supplier.status.value == "sent" %}
+      <form method="post" action="/console/systems/{{ system.id }}/supplier/questionnaire/revoke" class="stack">
+        <h3>Withdraw the link</h3>
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <p class="hint">Use this if the link went to the wrong person.</p>
+        <button type="submit" class="secondary">Withdraw link</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% endif %}
+
+    {% if can("systems:write") %}
+    <details class="supplier-edit">
+      <summary>{{ "Edit supplier details" if supplier.is_bought else "Bought from a supplier? Record who provides it" }}</summary>
+      <form method="post" action="/console/systems/{{ system.id }}/supplier" class="grid-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="version" value="{{ supplier.record.version }}">
+        <div class="field"><label for="supplier_name">Supplier</label><input id="supplier_name" name="supplier_name" required maxlength="200" value="{{ supplier.record.supplier_name }}"></div>
+        <div class="field"><label for="product">Product</label><input id="product" name="product" maxlength="200" value="{{ supplier.record.product }}"></div>
+        <div class="field"><label for="website">Website <span class="optional">optional</span></label><input id="website" name="website" type="url" maxlength="500" value="{{ supplier.record.website or '' }}" placeholder="https://"></div>
+        <div class="field"><label for="contact_email">Supplier contact <span class="optional">optional</span></label><input id="contact_email" name="contact_email" type="email" maxlength="254" value="{{ supplier.record.contact_email or '' }}"></div>
+        <div class="field"><label for="contract_owner">Contract owner <span class="optional">optional</span></label><input id="contract_owner" name="contract_owner" maxlength="200" value="{{ supplier.record.contract_owner }}" placeholder="Who manages the contract here"></div>
+        <div class="actions"><button type="submit">Save supplier</button></div>
+      </form>
+    </details>
+    {% elif not supplier.is_bought %}
+    <p class="empty">Built in-house, or no supplier recorded.</p>
+    {% endif %}
+  </section>
+
   {% if ledger %}
   <section class="sheet" aria-labelledby="ledger-title">
     <h2 id="ledger-title">Evidence ledger</h2>

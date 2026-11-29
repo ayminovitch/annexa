@@ -7,7 +7,9 @@ from annexa.assessment.application.llm_classifier import LlmClassifier
 from annexa.assessment.application.services import RegisterService
 from annexa.assessment.domain.ports import UseCaseClassifier
 from annexa.compliance.application.services import ComplianceService
+from annexa.compliance.application.suppliers import SupplierService
 from annexa.compliance.application.transparency import TransparencyService
+from annexa.compliance.infrastructure.catalog import load_catalog
 from annexa.config.settings import Settings, get_settings
 from annexa.documents.application.service import DocumentService
 from annexa.drift.application.service import DriftService, WebhookSecrets
@@ -198,6 +200,14 @@ class Container:
         )
         self.compliance = ComplianceService(self.scoped, self.clock, self.rulepack)
         self.transparency = TransparencyService(self.scoped, self.clock)
+        self.catalog = load_catalog(self.settings.catalog_path)
+        self.suppliers = SupplierService(
+            self.scoped,
+            lambda tenant: self.uow(tenant_id=tenant, bypass=tenant is None),
+            self.clock,
+            self.catalog,
+            self.register.create_system,
+        )
         self.documents = DocumentService(self.scoped, self.rulepack, self.clock)
         self.notification_targets = NotificationTargetService(self.scoped, self.clock)
         self.regulation = RegulationService(

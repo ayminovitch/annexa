@@ -38,6 +38,8 @@ KNOWN_EVENTS = frozenset(
         "system.retired",
         "system.stale",
         "drift.detected",
+        "incident.opened",
+        "supplier.responded",
     }
 )
 

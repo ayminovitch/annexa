@@ -7,6 +7,10 @@ from annexa.compliance.infrastructure.orm import (
     SqlAlchemyIncidentRepository,
     SqlAlchemyTransparencyRepository,
 )
+from annexa.compliance.infrastructure.suppliers_orm import (
+    SqlAlchemyQuestionnaireRepository,
+    SqlAlchemySupplierRepository,
+)
 from annexa.drift.infrastructure.github import (
     SqlAlchemyBaselineStore,
     SqlAlchemyDeliveryLog,
@@ -67,6 +71,8 @@ class AppUnitOfWork(SqlAlchemyUnitOfWork):
         self.oidc_configs = SqlAlchemyOidcConfigRepository(s)
         self.incidents = SqlAlchemyIncidentRepository(s, t)
         self.transparency = SqlAlchemyTransparencyRepository(s, t)
+        self.suppliers = SqlAlchemySupplierRepository(s, t)
+        self.questionnaires = SqlAlchemyQuestionnaireRepository(s, t)
 
     async def __aenter__(self) -> Self:
         await super().__aenter__()

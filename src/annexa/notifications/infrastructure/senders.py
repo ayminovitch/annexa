@@ -24,6 +24,8 @@ EVENT_TITLES = {
     "system.retired": "AI system retired",
     "system.stale": "AI system needs re-review",
     "drift.detected": "AI components changed",
+    "incident.opened": "Serious incident opened",
+    "supplier.responded": "Supplier answered the AI questionnaire",
 }
 
 
@@ -37,7 +39,16 @@ def summarise(message: OutboxMessage) -> str:
     title = EVENT_TITLES.get(message.event_type, message.event_type)
     name = message.payload.get("system_name")
     lines = [f"{title}: {name}" if name else title]
-    for key in ("risk_tier", "proposed_tier", "repository", "pr_number"):
+    for key in (
+        "risk_tier",
+        "proposed_tier",
+        "repository",
+        "pr_number",
+        "severity",
+        "report_due_at",
+        "respondent",
+        "missing",
+    ):
         if key in message.payload:
             lines.append(f"{key.replace('_', ' ')}: {message.payload[key]}")
     return "\n".join(lines)

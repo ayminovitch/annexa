@@ -229,3 +229,25 @@ a.button:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; 
 .demo-entry p { margin: 0 0 1rem; }
 .demo-entry h1 { margin-bottom: 0.6rem; }
 .gate-card .demo-or { font: 700 var(--step-1)/1.2 var(--display); margin: 0 0 0.75rem; }
+
+.gate.gate-wide .page { max-width: 46rem; }
+.supplier-form { padding: 2rem 0 3rem; }
+.supplier-form h1 { font: 700 var(--step-2)/1.15 var(--display); margin: 0 0 1rem; letter-spacing: -0.015em; }
+.supplier-form .lede { font-size: var(--step-0); max-width: 62ch; }
+.supplier-form .question { display: grid; gap: 0.3rem; padding: 1rem 0; border-top: 1px solid var(--rule); }
+.supplier-form .question .hint { margin: 0; }
+.supplier-form button { justify-self: start; margin-top: 1rem; }
+.answer-list { margin: 1rem 0 0; display: grid; gap: 0.25rem 0; }
+.answer-list dt { font-weight: 700; margin-top: 0.9rem; }
+.answer-list dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.answer-missing { color: var(--tier-high_risk); font-style: italic; }
+.supplier-link { display: flex; gap: 0.5rem; align-items: stretch; }
+.supplier-link input { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.85rem; }
+.catalog-picker { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; }
+.catalog-picker .field { flex: 1 1 18rem; display: grid; gap: 0.4rem; }
+.sheet .reveal { padding: 1rem 1.1rem; margin: 0 0 1.25rem; border: 2px solid var(--ink); box-shadow: 6px 6px 0 var(--signal); background: var(--sheet); }
+.sheet .reveal p { margin: 0 0 0.75rem; }
+.supplier-edit, .answers-detail { margin-top: 1.25rem; }
+.supplier-edit summary, .answers-detail summary { cursor: pointer; font-weight: 700; }
+.supplier-edit form { margin-top: 1rem; }
+.supplier-actions { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); }

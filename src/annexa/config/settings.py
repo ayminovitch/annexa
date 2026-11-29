@@ -83,6 +83,7 @@ class Settings(BaseSettings):
     demo_login_email: str | None = None
     mcp_scan_root: Path | None = None
     rulepack_path: Path = Path(__file__).resolve().parents[3] / "rulepacks" / "ai_act_2026.yaml"
+    catalog_path: Path = Path(__file__).resolve().parents[3] / "catalog" / "ai_tools.yaml"
 
     trusted_hosts: list[str] = ["*"]
 

@@ -35,6 +35,7 @@ In production (`ENVIRONMENT=production`), Annexa refuses to start without `JWT_S
 | `SCREENING_MODE` | `auto` | `auto`, `keyword` or `llm`. See [Language models](../getting-started/language-models.md#choose-the-screening-mode). |
 | `REQUIRE_FOUR_EYES_APPROVAL` | `false` | Stop the person who requested a screening from approving it. |
 | `RULEPACK_PATH` | bundled pack | Use a different rule pack, such as one your counsel maintains. |
+| `CATALOG_PATH` | bundled catalogue | Use your own catalogue of AI tools. |
 | `EVIDENCE_RETENTION_DAYS` | unset | Delete evidence older than this, minimum 30. Unset keeps it forever. |
 | `AUDIT_RETENTION_DAYS` | unset | Delete audit events older than this, minimum 90. |
 

@@ -1,0 +1,54 @@
+{% extends "console/base.html" %}
+{% block title %}Suppliers{% endblock %}
+{% block section %}AI you buy{% endblock %}
+{% block content %}
+<section class="hero compact" aria-labelledby="sup-title">
+  <h1 id="sup-title">AI you buy</h1>
+  <p>When you use an AI system made by someone else, you are its deployer. You need information from the supplier to meet your own duties, such as their instructions for use, the logs they keep and who to call when something goes wrong. Ask them here and keep their answers with the system.</p>
+</section>
+
+{% if suppliers %}
+<div class="register-scroll">
+  <table class="register">
+    <caption class="visually-hidden">AI systems from suppliers</caption>
+    <thead>
+      <tr><th scope="col">System</th><th scope="col">Supplier</th><th scope="col">Questionnaire</th><th scope="col">Next step</th></tr>
+    </thead>
+    <tbody>
+      {% for v in suppliers %}
+      {% set q = v.questionnaire %}
+      <tr>
+        <td class="name"><a href="/console/systems/{{ v.system.id }}#supplier-title">{{ v.system.name }}</a></td>
+        <td data-label="Supplier"><div class="cell">{{ v.record.supplier_name }}{% if v.record.product and v.record.product != v.system.name %}<br><span class="muted">{{ v.record.product }}</span>{% endif %}</div></td>
+        <td data-label="Questionnaire"><div class="cell">
+          {% if not q %}Not sent
+          {% elif v.status.value == "sent" %}Sent {{ q.created_at.strftime("%-d %b %Y") }}
+          {% elif v.status.value == "answered" %}Answered {{ q.answered_at.strftime("%-d %b %Y") }}
+          {% elif v.status.value == "expired" %}Expired unanswered
+          {% else %}Withdrawn{% endif %}
+        </div></td>
+        <td data-label="Next step"><div class="cell">
+          {% if not q or v.status.value in ["expired", "revoked"] %}Send a questionnaire
+          {% elif v.status.value == "sent" %}Waiting for the supplier
+          {% elif v.missing %}<span class="danger-text">{{ v.missing|length }} {{ "answer" if v.missing|length == 1 else "answers" }} missing</span>
+          {% elif v.review_overdue %}<span class="danger-text">Review overdue</span>
+          {% else %}Review by {{ v.review_due.strftime("%-d %b %Y") }}{% endif %}
+        </div></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="empty">No suppliers recorded yet. Add a bought tool from the catalogue below, or record the supplier on an existing system's page.</p>
+{% endif %}
+
+{% if can("systems:write") %}
+<section class="sheet" aria-labelledby="cat-title">
+  <h2 id="cat-title">Add a bought tool</h2>
+  <p>Pick a common tool to start from a typical description. You can edit it before adding it to the register.</p>
+  {% set prefill = None %}
+  {% include "partials/catalog_picker.html" %}
+</section>
+{% endif %}
+{% endblock %}

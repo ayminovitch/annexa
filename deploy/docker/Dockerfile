@@ -32,6 +32,7 @@ ENV PATH="/app/.venv/bin:$PATH" \
     WEB_CONCURRENCY=2 \
     FORWARDED_ALLOW_IPS=127.0.0.1 \
     RULEPACK_PATH=/app/rulepacks/ai_act_2026.yaml \
+    CATALOG_PATH=/app/catalog/ai_tools.yaml \
     ANNEXA_EVALS_DIR=/app/evals
 
 RUN apt-get update \
@@ -47,6 +48,7 @@ COPY --from=builder --chown=annexa:annexa /app/.venv /app/.venv
 COPY --chown=annexa:annexa alembic.ini ./
 COPY --chown=annexa:annexa migrations ./migrations
 COPY --chown=annexa:annexa rulepacks ./rulepacks
+COPY --chown=annexa:annexa catalog ./catalog
 COPY --chown=annexa:annexa evals ./evals
 
 USER annexa

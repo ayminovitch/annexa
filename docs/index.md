@@ -25,6 +25,7 @@ Any organisation that builds or uses AI systems and has customers, users or staf
 | --- | --- |
 | **Register and screening** | Describe a system in plain words. Annexa proposes a risk tier and your role, and a person approves or overrides it. |
 | **Obligations and deadlines** | A versioned rule pack maps each approved system to the articles that apply and the date each one starts. |
+| **AI you buy** | A catalogue of common AI tools to add in one click, and a questionnaire suppliers answer through a link, with the questions each risk tier needs and yearly reviews. |
 | **Article 50 transparency** | A questionnaire per system, ready-to-use disclosure wording in four languages, a chatbot disclosure checker and an inspector for AI markings in generated files. |
 | **Documents** | Drafts of the Annex IV technical documentation, the Article 27 FRIA, the Article 50 notice and the Annex VIII registration data, in Word, PDF or Markdown. |
 | **Evidence ledger** | A hash-chained, append-only record of runtime decisions, signed every hour with Ed25519. |

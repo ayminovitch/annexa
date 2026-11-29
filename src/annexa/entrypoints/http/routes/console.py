@@ -12,6 +12,7 @@ from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from fastapi.templating import Jinja2Templates
 
 from annexa.assessment.domain.entities import AssessmentStatus
+from annexa.compliance.application.suppliers import SupplierDetails
 from annexa.compliance.application.transparency import (
     BOOLEAN_FIELDS,
     TEXT_FIELDS,
@@ -49,6 +50,7 @@ from annexa.entrypoints.http.downloads import (
     slug,
 )
 from annexa.entrypoints.http.routes.regulation import _frames
+from annexa.entrypoints.http.routes.suppliers import questionnaire_url
 from annexa.entrypoints.http.routes.transparency import read_upload
 from annexa.entrypoints.http.session import (
     REFRESH_COOKIE,
@@ -262,6 +264,7 @@ async def overview(
     principal: ConsolePrincipal,
     container: ContainerDep,
     state: SystemState | None = None,
+    add: str | None = None,
 ) -> Response:
     page = await container.register.list_systems(principal, limit=200, offset=0, state=state)
     now = container.clock.now()
@@ -318,6 +321,8 @@ async def overview(
             "rulepack_version": container.rulepack.version,
             "counts": counts,
             "onboarding": onboarding,
+            "catalog": container.catalog,
+            "prefill": container.catalog.get(add) if add else None,
             "total": page.total,
             "state_filter": state.value if state else None,
             "states": list(SystemState),
@@ -349,17 +354,106 @@ async def create_system(
     name: FieldStr,
     description: FieldStr,
     repository: Annotated[str, Form()] = "",
+    catalog_key: Annotated[str, Form()] = "",
 ) -> Response:
     try:
-        system = await container.register.create_system(
-            principal,
-            name=name,
-            description=description,
-            repository=repository or None,
-        )
+        if catalog_key:
+            system = await container.suppliers.add_from_catalog(
+                principal, catalog_key, name=name, description=description
+            )
+        else:
+            system = await container.register.create_system(
+                principal,
+                name=name,
+                description=description,
+                repository=repository or None,
+            )
     except DomainError as exc:
         return done(container, "/console", exc.detail, "error")
     return done(container, f"/console/systems/{system.id}", "System added to the register.")
+
+
+@router.get("/suppliers", response_class=HTMLResponse)
+async def suppliers_page(
+    request: Request, principal: ConsolePrincipal, container: ContainerDep
+) -> Response:
+    views = await container.suppliers.overview(principal)
+    return render.page(
+        request,
+        container,
+        "console/suppliers.html",
+        {"suppliers": views, "catalog": container.catalog},
+        principal=principal,
+        active="/console/suppliers",
+    )
+
+
+@router.post("/systems/{system_id}/supplier", dependencies=[Csrf])
+async def save_supplier(
+    system_id: uuid.UUID,
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    supplier_name: FieldStr,
+    version: Annotated[int, Form()],
+    product: Annotated[str, Form()] = "",
+    website: Annotated[str, Form()] = "",
+    contact_email: Annotated[str, Form()] = "",
+    contract_owner: Annotated[str, Form()] = "",
+) -> Response:
+    target = f"/console/systems/{system_id}#supplier-title"
+    try:
+        await container.suppliers.update(
+            principal,
+            SystemId(system_id),
+            SupplierDetails(
+                supplier_name=supplier_name,
+                product=product,
+                website=website or None,
+                contact_email=contact_email or None,
+                contract_owner=contract_owner,
+            ),
+            expected_version=version,
+        )
+    except DomainError as exc:
+        return done(container, target, exc.detail, "error")
+    return done(container, target, "Supplier details saved.")
+
+
+@router.post(
+    "/systems/{system_id}/supplier/questionnaire",
+    dependencies=[Csrf],
+    response_class=HTMLResponse,
+)
+async def send_supplier_questionnaire(
+    system_id: uuid.UUID,
+    request: Request,
+    principal: ConsolePrincipal,
+    container: ContainerDep,
+    recipient_email: Annotated[str, Form()] = "",
+) -> Response:
+    try:
+        sent = await container.suppliers.send_questionnaire(
+            principal, SystemId(system_id), recipient_email=recipient_email or None
+        )
+    except DomainError as exc:
+        return done(container, f"/console/systems/{system_id}#supplier-title", exc.detail, "error")
+    context = await _system_context(container, principal, SystemId(system_id))
+    context["questionnaire_link"] = questionnaire_url(container.settings.public_url, sent.token)
+    return render.page(
+        request, container, "console/system.html", context, principal=principal, active="/console"
+    )
+
+
+@router.post("/systems/{system_id}/supplier/questionnaire/revoke", dependencies=[Csrf])
+async def revoke_supplier_questionnaire(
+    system_id: uuid.UUID, principal: ConsolePrincipal, container: ContainerDep
+) -> Response:
+    target = f"/console/systems/{system_id}#supplier-title"
+    try:
+        await container.suppliers.revoke_questionnaire(principal, SystemId(system_id))
+    except DomainError as exc:
+        return done(container, target, exc.detail, "error")
+    return done(container, target, "Questionnaire link withdrawn.")
 
 
 async def _system_context(
@@ -413,8 +507,10 @@ async def _system_context(
         i for i in await container.compliance.list_incidents(principal) if i.system_id == system_id
     ]
     transparency = await container.transparency.view(principal, system_id)
+    supplier = await container.suppliers.view(principal, system_id)
     return {
         "system": system,
+        "supplier": supplier,
         "obligations": obligations,
         "assessments": assessments,
         "pending": pending,

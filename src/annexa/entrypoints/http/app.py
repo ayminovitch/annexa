@@ -21,6 +21,8 @@ from annexa.entrypoints.http.routes import (
     integrations,
     metrics,
     regulation,
+    supplier_portal,
+    suppliers,
     systems,
     transparency,
 )
@@ -76,6 +78,8 @@ def create_app(container_factory: Callable[[], Container] = Container) -> FastAP
         dashboard,
         metrics,
         transparency,
+        suppliers,
+        supplier_portal,
     ):
         app.include_router(module.router)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")

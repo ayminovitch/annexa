@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- AI you buy: a catalogue of 14 common AI tools that pre-fills a register entry and its supplier, a supplier record per system, and a questionnaire suppliers answer through a hashed, single-use 30-day link. Questions follow the approved risk tier, missing answers and yearly reviews are flagged, answers are audited with the supplier as actor and included in the organisation export, and a `supplier.responded` notification is sent. New **Suppliers** tab, API under `/catalog/ai-tools`, `/systems/from-catalog`, `/systems/{id}/supplier` and `/suppliers`, and migration `0005`.
+- `incident.opened` and `supplier.responded` can now be chosen as notification events. `incident.opened` was sent before but could only be received with `*`.
 - Word and PDF downloads for the Annex IV, Article 27 FRIA and Article 50 drafts, with a metadata table, the gaps list, page numbers and a draft notice on every page. Use `?format=docx` or `?format=pdf` on `GET /systems/{id}/documents/{type}`.
 - Annex VIII registration data as a Word document with `?format=docx`.
 - The console's system page offers every draft as Word, PDF or Markdown.
