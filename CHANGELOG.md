@@ -32,6 +32,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- The whole console shares Home's look: a soft grey background with white rounded panels, status pills in the register, toasts for confirmations and errors, larger form controls, a section bar that stays at the top of long system pages, and a sign-in page that counts down to the next AI Act date.
 - The console's menu is now Home, Systems (register, reviews, incidents), People (AI literacy, suppliers), Reports (frameworks, trust page, regulation watch, audit log), Ask the Act and Settings, with section tabs. The register moved from `/console` to `/console/systems`.
 - Recent regulation changes show as cards on Home instead of a notice on the register.
 - The **Check a pack** page now shows the console menu.

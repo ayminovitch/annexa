@@ -135,11 +135,32 @@ def _qr_svg(uri: str) -> str:
     return "data:image/svg+xml;base64," + base64.b64encode(buffer.getvalue()).decode()
 
 
+def _countdown(container: Container) -> dict[str, Any] | None:
+    today = container.clock.now().date()
+    upcoming = [o for o in container.rulepack.obligations if o.applies_from > today]
+    if not upcoming:
+        return None
+    day = min(o.applies_from for o in upcoming)
+    due = [o for o in upcoming if o.applies_from == day]
+    return {
+        "day": day,
+        "days": (day - today).days,
+        "title": due[0].title,
+        "article": due[0].article,
+        "more": len(due) - 1,
+    }
+
+
 @router.get("/login", response_class=HTMLResponse)
 async def login_page(
     request: Request, container: ContainerDep, next: str | None = None
 ) -> Response:
-    return render.page(request, container, "console/login.html", {"next": safe_next(next)})
+    return render.page(
+        request,
+        container,
+        "console/login.html",
+        {"next": safe_next(next), "countdown": _countdown(container)},
+    )
 
 
 @router.post("/login", dependencies=[Csrf])
@@ -161,7 +182,12 @@ async def login(
             request,
             container,
             "console/login.html",
-            {"next": target, "email": email, "error": exc.detail},
+            {
+                "next": target,
+                "email": email,
+                "error": exc.detail,
+                "countdown": _countdown(container),
+            },
             status_code=401,
         )
     if result.tokens is None:

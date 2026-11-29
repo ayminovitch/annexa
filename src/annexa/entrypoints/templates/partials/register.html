@@ -19,12 +19,8 @@
             <td data-label="Your role"><div class="cell">{{ s.role_label }}</div></td>
             <td data-label="Risk tier"><div class="cell"><span class="tier-cell"><span class="swatch" data-tier="{{ s.tier }}" aria-hidden="true"></span>{{ s.tier_label }}</span></div></td>
             <td data-label="Status"><div class="cell">
-              {% if s.state == "stale" %}
-              <span class="state-stale">{{ s.state_label }}</span>
-              <span class="state-note">AI components changed after approval.</span>
-              {% else %}
-              {{ s.state_label }}
-              {% endif %}
+              <span class="state" data-state="{{ s.state }}">{{ s.state_label }}</span>
+              {% if s.state == "stale" %}<span class="state-note">AI components changed after approval.</span>{% endif %}
             </div></td>
             <td data-label="Evidence freshness"><div class="cell">
               {% if s.freshness_pct is none %}

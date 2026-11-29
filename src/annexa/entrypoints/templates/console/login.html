@@ -1,6 +1,17 @@
 {% extends "console/gate.html" %}
 {% block title %}Sign in{% endblock %}
+{% block body_class %}gate gate-login{% endblock %}
 {% block content %}
+<div class="login-split">
+{% if countdown %}
+<aside class="countdown" aria-label="Next AI Act date">
+  <p class="countdown-kicker">Next AI Act date</p>
+  <p class="countdown-days"><span>{{ countdown.days }}</span> {{ "day" if countdown.days == 1 else "days" }}</p>
+  <p class="countdown-date">until {{ countdown.day.day }} {{ countdown.day.strftime("%B %Y") }}</p>
+  <p class="countdown-what">{{ countdown.article }}: {{ countdown.title }}{% if countdown.more %}, and {{ countdown.more }} more {{ "duty" if countdown.more == 1 else "duties" }}{% endif %}.</p>
+  <p class="countdown-foot">Sign in to see which of your systems it affects and what's left to do.</p>
+</aside>
+{% endif %}
 <section class="gate-card" aria-labelledby="login-title">
   {% if demo_login %}
   <div class="demo-entry">
@@ -36,4 +47,5 @@
     </form>
   </details>
 </section>
+</div>
 {% endblock %}

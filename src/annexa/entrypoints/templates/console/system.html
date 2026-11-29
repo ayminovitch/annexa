@@ -12,6 +12,18 @@
       {% if system.repository %}<div><dt>Repository</dt><dd><code>{{ system.repository }}</code></dd></div>{% endif %}
     </dl>
     <p class="description">{{ system.description }}</p>
+    <nav class="jump" aria-label="Sections of this page">
+      <ul>
+        <li><a href="#assess-title">Assessment</a></li>
+        <li><a href="#obl-title">Obligations</a></li>
+        {% if can("documents:read") and can("evidence:read") %}<li><a href="#pack-title">Audit pack</a></li>{% endif %}
+        <li><a href="#art50-title">Article 50</a></li>
+        <li><a href="#supplier-title">Supplier</a></li>
+        {% if ledger %}<li><a href="#ledger-title">Evidence</a></li>{% endif %}
+        {% if monitoring %}<li><a href="#mon-title">Monitoring</a></li>{% endif %}
+        <li><a href="#inc-title">Incidents</a></li>
+      </ul>
+    </nav>
   </header>
 
   {% if system.state.value == "stale" %}

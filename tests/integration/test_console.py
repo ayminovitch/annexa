@@ -286,3 +286,21 @@ async def test_public_demo_signs_visitors_in_as_the_auditor(
     monkeypatch.setattr(container.auth, "_demo_email", OFFICER_EMAIL)
     escalation = await client.post("/console/demo", data={"csrf": session_token})
     assert escalation.status_code != 303
+
+
+async def test_login_page_counts_down_to_the_next_ai_act_date(
+    client: AsyncClient, container: Container
+) -> None:
+    today = container.clock.now().date()
+    upcoming = sorted(
+        o.applies_from for o in container.rulepack.obligations if o.applies_from > today
+    )
+    page = await client.get("/console/login", headers=HTML)
+    assert page.status_code == 200
+    if not upcoming:
+        assert "Next AI Act date" not in page.text
+        return
+    days = (upcoming[0] - today).days
+    assert "Next AI Act date" in page.text
+    assert f"<span>{days}</span>" in page.text
+    assert upcoming[0].strftime("%B %Y") in page.text

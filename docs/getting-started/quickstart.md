@@ -52,9 +52,9 @@ Pass `--password` to choose the password instead of getting a random one.
 
 ## 4. Sign in
 
-Open <http://localhost:8000/console> and sign in with one of the accounts.
+Open <http://localhost:8000/console> and sign in with one of the accounts. The sign-in page counts down to the next date in the AI Act.
 
-You land on the register. The heading shows your next deadline, and each row shows a system's risk tier and state. Open a system to see its assessment, obligations, Article 50 status, evidence and incidents.
+You land on [Home](../guides/home.md), a deck of the tasks that need you. **Systems** opens the register: the heading shows your next deadline, and each row shows a system's risk tier and state. Open a system to see its assessment, obligations, Article 50 status, evidence and incidents.
 
 ![A system page in the console](../images/console-system.png)
 

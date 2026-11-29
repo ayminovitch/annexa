@@ -8,12 +8,17 @@
   src: url("fonts/atkinson-hyperlegible-next-latin-700-normal.woff2") format("woff2"); }
 
 :root {
-  --paper: #f3f5f9;
+  --paper: #e6e9f0;
   --sheet: #ffffff;
   --ink: #14213d;
   --ink-soft: #4a5672;
-  --rule: #c9d1e0;
+  --rule: #c9cfdc;
+  --line: #e3e8f1;
   --signal: #ffc629;
+  --signal-soft: #fff6d6;
+  --radius-lg: 20px;
+  --radius: 12px;
+  --shadow: 0 1px 0 #c9cfdc, 0 18px 40px -28px rgba(20, 33, 61, .45);
 
   --tier-prohibited_practice: #8e1b2c;
   --tier-high_risk: #c2410c;
@@ -66,8 +71,8 @@ a { color: inherit; }
 
 .hero { padding: 3rem 0 1.5rem; }
 .hero h1 {
-  font: 500 var(--step-4)/1.05 var(--display);
-  letter-spacing: -0.025em; margin: 0; max-width: 24ch;
+  font: 700 var(--step-4)/1.02 var(--display);
+  letter-spacing: -0.035em; margin: 0; max-width: 24ch;
 }
 .nowrap { white-space: nowrap; }
 .hero p { max-width: 62ch; margin: 1rem 0 0; font-size: var(--step-1); color: var(--ink-soft); }
@@ -144,23 +149,24 @@ a { color: inherit; }
 .section-head h2 { font: 700 var(--step-2)/1.15 var(--display); letter-spacing: -0.01em; margin: 0; }
 .section-head p { margin: 0; color: var(--ink-soft); font-size: var(--step--1); max-width: 52ch; }
 
-.register-scroll { overflow-x: auto; background: var(--sheet); border: 1px solid var(--rule); }
+.register-scroll { overflow-x: auto; background: var(--sheet); border-radius: var(--radius-lg); box-shadow: var(--shadow); }
 .register { width: 100%; min-width: 52rem; border-collapse: collapse; font-size: var(--step--1); }
-.register th { text-align: left; font-weight: 700; color: var(--ink-soft);
-  padding: 0.75rem 1rem; border-bottom: 2px solid var(--ink); white-space: nowrap; }
-.register td { padding: 1rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.register th { text-align: left; font-weight: 700; color: var(--ink-soft); font-size: 0.8125rem;
+  padding: 1rem 1.25rem 0.75rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.register td { padding: 1rem 1.25rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.register tbody tr:hover td { background: #f7f8fb; }
 .register tr:last-child td { border-bottom: 0; }
 .register .entry { color: var(--ink-soft); font-family: var(--display); width: 3.5rem; }
 .register .name { font: 700 var(--step-0)/1.3 var(--display); }
 .tier-cell { display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
 
-.state-stale { display: inline-block; font-weight: 700; color: var(--tier-high_risk);
-  border: 2px solid currentColor; padding: 0.05rem 0.4rem; transform: rotate(-1.5deg); }
+.state-stale { display: inline-block; font-weight: 700; color: #a8380a; background: #fbe8dc;
+  padding: 0.15rem 0.65rem; border-radius: 999px; }
 .state-note { display: block; color: var(--ink-soft); margin-top: 0.3rem; max-width: 22ch; }
 
 .meter { display: flex; align-items: center; gap: 0.6rem; }
-.meter-bar { width: 5.5rem; height: 0.5rem; background: var(--paper); box-shadow: inset 0 0 0 1px var(--rule); }
-.meter-bar i { display: block; height: 100%; width: var(--pct); background: var(--ink); }
+.meter-bar { width: 5.5rem; height: 0.5rem; background: var(--line); border-radius: 4px; overflow: hidden; }
+.meter-bar i { display: block; height: 100%; width: var(--pct); background: var(--ink); border-radius: 4px; }
 .meter.low .meter-bar i { background: var(--tier-high_risk); }
 
 .due time { display: block; font-weight: 700; }
@@ -174,20 +180,20 @@ a { color: inherit; }
 .screener textarea {
   width: 100%; min-height: 9rem; resize: vertical; padding: 0.85rem 1rem;
   font: inherit; color: var(--ink); background: var(--sheet);
-  border: 1px solid var(--ink-soft); border-radius: 2px;
+  border: 2px solid var(--rule); border-radius: 10px;
 }
 .button {
   margin-top: 0.85rem; font: 700 var(--step-0)/1 var(--display);
-  color: var(--paper); background: var(--ink); border: 0; border-radius: 2px;
-  padding: 0.85rem 1.25rem; cursor: pointer;
+  color: #fff; background: var(--ink); border: 0; border-radius: var(--radius);
+  padding: 0.95rem 1.3rem; cursor: pointer;
 }
 .button:hover { background: #243559; }
 .button .busy { display: none; }
 .htmx-request .button .idle, .button.htmx-request .idle { display: none; }
 .htmx-request .button .busy, .button.htmx-request .busy { display: inline; }
 
-.result-empty { border: 2px dashed var(--rule); padding: 1.5rem; color: var(--ink-soft); }
-.result { background: var(--sheet); border: 1px solid var(--rule); border-top: 6px solid var(--tier, var(--ink)); padding: 1.5rem; }
+.result-empty { border: 2px dashed var(--rule); border-radius: var(--radius-lg); padding: 1.5rem; color: var(--ink-soft); }
+.result { background: var(--sheet); border-radius: var(--radius-lg); box-shadow: var(--shadow), inset 0 6px 0 var(--tier, var(--ink)); padding: 1.75rem; }
 .result[data-tier="prohibited_practice"] { --tier: var(--tier-prohibited_practice); }
 .result[data-tier="high_risk"] { --tier: var(--tier-high_risk); }
 .result[data-tier="transparency_risk"] { --tier: var(--tier-transparency_risk); }
@@ -201,7 +207,7 @@ a { color: inherit; }
 .result h4 { font: 700 var(--step-0)/1.3 var(--display); margin: 1.5rem 0 0.5rem; }
 .obligations { list-style: none; margin: 0; padding: 0; }
 .obligations li { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 1rem;
-  padding: 0.7rem 0; border-top: 1px solid var(--rule); font-size: var(--step--1); }
+  padding: 0.7rem 0; border-top: 1px solid var(--line); font-size: var(--step--1); }
 .obligations .title { font-weight: 700; font-size: var(--step-0); }
 .obligations .when { text-align: right; }
 .result .caveat { margin: 1.25rem 0 0; font-size: var(--step--1); color: var(--ink-soft); }
@@ -214,7 +220,7 @@ a { color: inherit; }
   .register { min-width: 0; }
   .register thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .register, .register tbody, .register tr, .register td { display: block; }
-  .register tr { background: var(--sheet); border: 1px solid var(--rule); margin-bottom: 0.75rem; padding: 0.5rem 0; }
+  .register tr { background: var(--sheet); border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 0.75rem; padding: 0.5rem 0; }
   .register td { border: 0; padding: 0.35rem 1rem; display: grid; grid-template-columns: 8.5rem 1fr; gap: 0.75rem; }
   .register td[data-label]::before { content: attr(data-label); color: var(--ink-soft); }
   .register .entry { width: auto; display: inline-block; padding-bottom: 0; }
