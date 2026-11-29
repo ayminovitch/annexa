@@ -211,3 +211,61 @@ async def test_ask_the_act_streams_grounded_answer(
     assert '"reference": "Article 50"' in text
     assert 'event: token\ndata: "inform people [Article 50].\\nSecond line"\n' in text
     assert text.rstrip().endswith("event: done\ndata: {}")
+
+
+async def test_ticket_targets_keep_secrets_encrypted(
+    client: AsyncClient, container: Container, make_org: Callable[[str], Awaitable[Org]]
+) -> None:
+    org = await make_org("Acme")
+    created = await client.post(
+        "/integrations/notification-targets",
+        json={
+            "channel": "github",
+            "destination": "acme/compliance",
+            "event_types": ["assessment.requested"],
+            "options": {"labels": "annexa"},
+            "secrets": {"token": "ghp_secret_value"},
+        },
+        headers=org.owner_headers,
+    )
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert body["has_secrets"] is True and "ghp_secret_value" not in created.text
+
+    missing = await client.post(
+        "/integrations/notification-targets",
+        json={
+            "channel": "jira",
+            "destination": "https://acme.atlassian.net",
+            "secrets": {"token": "t"},
+        },
+        headers=org.owner_headers,
+    )
+    assert missing.status_code == 422
+
+    system = await create_system(client, org.owner_headers)
+    await client.post(f"/systems/{system['id']}/assessments", headers=org.owner_headers)
+
+    from sqlalchemy import select
+
+    from annexa.notifications.infrastructure.orm import (
+        NotificationTargetModel,
+        OutboxMessageModel,
+    )
+
+    async with container.uow(bypass=True) as uow:
+        stored = (await uow.session.execute(select(NotificationTargetModel))).scalar_one()
+        queued = (await uow.session.execute(select(OutboxMessageModel))).scalar_one()
+    assert stored.credentials_encrypted and "ghp_secret_value" not in stored.credentials_encrypted
+    assert queued.credentials_encrypted == stored.credentials_encrypted
+    assert json.loads(container.cipher.decrypt(queued.credentials_encrypted)) == {
+        "token": "ghp_secret_value"
+    }
+
+    sender = RecordingSender(fail=False)
+    relay = type(container.outbox_relay)(
+        lambda: container.uow(bypass=True), sender, container.clock
+    )
+    assert (await relay.dispatch_due()).sent == 1
+    assert sender.sent[0].channel.value == "github"
+    assert sender.sent[0].options == {"labels": "annexa"}

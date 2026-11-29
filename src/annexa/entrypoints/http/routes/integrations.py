@@ -54,6 +54,8 @@ class TargetIn(BaseModel):
     channel: NotificationChannel
     destination: str = Field(min_length=3, max_length=500)
     event_types: list[str] = Field(default_factory=lambda: ["*"], min_length=1)
+    options: dict[str, str] = Field(default_factory=dict, max_length=10)
+    secrets: dict[str, str] = Field(default_factory=dict, max_length=5)
 
 
 class TargetOut(BaseModel):
@@ -63,6 +65,8 @@ class TargetOut(BaseModel):
     event_types: list[str]
     active: bool
     created_at: datetime
+    options: dict[str, str]
+    has_secrets: bool
 
     @classmethod
     def of(cls, t: NotificationTarget) -> "TargetOut":
@@ -73,6 +77,8 @@ class TargetOut(BaseModel):
             event_types=sorted(t.event_types),
             active=t.active,
             created_at=t.created_at,
+            options=dict(t.options),
+            has_secrets=t.credentials is not None,
         )
 
 
@@ -139,6 +145,8 @@ async def add_target(body: TargetIn, principal: PrincipalDep, container: Contain
         channel=body.channel,
         destination=body.destination,
         event_types=set(body.event_types),
+        options=body.options,
+        secrets=body.secrets,
     )
     return TargetOut.of(target)
 

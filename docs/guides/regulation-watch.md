@@ -36,7 +36,7 @@ curl -X POST https://annexa.example.com/integrations/notification-targets \
   -d '{"channel": "slack", "destination": "https://hooks.slack.com/services/...", "event_types": ["regulation.changed"]}'
 ```
 
-The message names the source, links to it, and lists up to five added and five removed lines.
+The message names the source, links to it, and lists up to five added and five removed lines. See [Notifications and tickets](notifications.md) for other channels.
 
 ## Run it yourself
 

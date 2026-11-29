@@ -22,7 +22,6 @@ from annexa.identity.application.ports import (
     ApiKeyRepository,
     AuthTokenRepository,
     OidcConfigRepository,
-    SecretCipher,
     TenantRepository,
     UserRepository,
 )
@@ -37,6 +36,7 @@ from annexa.identity.domain.entities import (
     Tenant,
     User,
 )
+from annexa.shared.application.secrets import SecretCipher
 from annexa.shared.domain.ids import ApiKeyId, TenantId, UserId
 from annexa.shared.infrastructure.database import Base, TenantScoped, values_enum
 

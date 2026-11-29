@@ -10,7 +10,11 @@ from annexa.notifications.application.outbox import (
     NotificationSender,
     PermanentDeliveryError,
 )
-from annexa.notifications.domain.outbox import NotificationChannel, OutboxMessage
+from annexa.notifications.domain.outbox import (
+    TICKET_CHANNELS,
+    NotificationChannel,
+    OutboxMessage,
+)
 from annexa.shared.infrastructure.safe_http import (
     UnsafeDestinationError,
     post_json_safely,
@@ -138,12 +142,22 @@ class SmtpNotificationSender(NotificationSender):
 
 
 class ChannelRouter(NotificationSender):
-    def __init__(self, http: NotificationSender, email: NotificationSender) -> None:
+    def __init__(
+        self,
+        http: NotificationSender,
+        email: NotificationSender,
+        tickets: NotificationSender | None = None,
+    ) -> None:
         self._http = http
         self._email = email
+        self._tickets = tickets
 
     async def send(self, message: OutboxMessage) -> None:
         if message.channel == NotificationChannel.EMAIL:
             await self._email.send(message)
+        elif message.channel in TICKET_CHANNELS:
+            if self._tickets is None:
+                raise PermanentDeliveryError("Ticket delivery is not configured.")
+            await self._tickets.send(message)
         else:
             await self._http.send(message)

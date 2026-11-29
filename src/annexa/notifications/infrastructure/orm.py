@@ -54,6 +54,8 @@ class OutboxMessageModel(Base):
     created_at: Mapped[datetime] = mapped_column()
     sent_at: Mapped[datetime | None] = mapped_column(nullable=True)
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    options: Mapped[dict[str, str]] = mapped_column(JSONB, server_default="{}")
+    credentials_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class NotificationTargetModel(Base):
@@ -70,6 +72,8 @@ class NotificationTargetModel(Base):
     event_types: Mapped[list[str]] = mapped_column(ARRAY(String(100)))
     active: Mapped[bool] = mapped_column(Boolean)
     created_at: Mapped[datetime] = mapped_column()
+    options: Mapped[dict[str, str]] = mapped_column(JSONB, server_default="{}")
+    credentials_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 def _message(row: OutboxMessageModel) -> OutboxMessage:
@@ -88,6 +92,8 @@ def _message(row: OutboxMessageModel) -> OutboxMessage:
         created_at=row.created_at,
         sent_at=row.sent_at,
         last_error=row.last_error,
+        options=dict(row.options or {}),
+        credentials=row.credentials_encrypted,
     )
 
 
@@ -110,6 +116,8 @@ class SqlAlchemyOutboxRepository(OutboxRepository):
                 next_attempt_at=message.next_attempt_at,
                 locked_until=message.locked_until,
                 created_at=message.created_at,
+                options=message.options,
+                credentials_encrypted=message.credentials,
             )
         )
         await self._session.flush()
@@ -188,6 +196,8 @@ class SqlAlchemyNotificationTargetRepository(TenantScoped, NotificationTargetRep
                 event_types=sorted(target.event_types),
                 active=target.active,
                 created_at=target.created_at,
+                options=target.options,
+                credentials_encrypted=target.credentials,
             )
         )
         await self._session.flush()
@@ -208,6 +218,8 @@ class SqlAlchemyNotificationTargetRepository(TenantScoped, NotificationTargetRep
                 event_types=frozenset(r.event_types),
                 active=r.active,
                 created_at=r.created_at,
+                options=dict(r.options or {}),
+                credentials=r.credentials_encrypted,
             )
             for r in result.scalars()
         ]

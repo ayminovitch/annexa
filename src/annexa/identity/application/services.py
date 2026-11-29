@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 
-from annexa.identity.application.ports import IdentityUnitOfWork, SecretCipher
+from annexa.identity.application.ports import IdentityUnitOfWork
 from annexa.identity.application.security import (
     MIN_PASSWORD_LENGTH,
     TokenSettings,
@@ -45,6 +45,7 @@ from annexa.identity.domain.policies import (
     require,
 )
 from annexa.shared.application.audit import AuditEvent
+from annexa.shared.application.secrets import SecretCipher
 from annexa.shared.domain.actor import SYSTEM_ACTOR, Actor
 from annexa.shared.domain.exceptions import (
     AuthenticationError,

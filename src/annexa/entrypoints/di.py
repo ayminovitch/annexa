@@ -42,6 +42,7 @@ from annexa.notifications.infrastructure.senders import (
     SmtpConfig,
     SmtpNotificationSender,
 )
+from annexa.notifications.infrastructure.tickets import TicketSender
 from annexa.regulation.application.services import RegulationService
 from annexa.regulation.application.watch import RegulationWatchService
 from annexa.regulation.infrastructure.orm import EMBEDDING_DIMENSIONS
@@ -259,7 +260,7 @@ class Container:
             load_frameworks(self.settings.frameworks_path), self.trust.facts
         )
         self.documents = DocumentService(self.scoped, self.rulepack, self.clock)
-        self.notification_targets = NotificationTargetService(self.scoped, self.clock)
+        self.notification_targets = NotificationTargetService(self.scoped, self.clock, self.cipher)
         self.regulation = RegulationService(
             lambda: self.uow(bypass=True),
             self.models.embeddings,
@@ -303,7 +304,11 @@ class Container:
         )
         self.outbox_relay = OutboxRelayService(
             lambda: self.uow(bypass=True),
-            ChannelRouter(HttpNotificationSender(), SmtpNotificationSender(smtp)),
+            ChannelRouter(
+                HttpNotificationSender(),
+                SmtpNotificationSender(smtp),
+                TicketSender(self.cipher, self.settings.public_url),
+            ),
             self.clock,
         )
 

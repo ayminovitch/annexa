@@ -35,7 +35,7 @@ flowchart LR
         LEDGER["Evidence ledger<br/>signed checkpoints"]
         COMP["Incidents · registration · documents"]
         RAG["Ask the Act (RAG)"]
-        OUTBOX["Outbox → Slack, Teams, e-mail, webhooks"]
+        OUTBOX["Outbox → Slack, Teams, e-mail, webhooks, tickets"]
     end
     subgraph Runtime["Your AI system"]
         SDK["annexa-sdk"]
@@ -90,7 +90,7 @@ flowchart LR
 | **Identity** | Argon2id passwords, 15-minute access tokens re-checked against the user on every request, rotating refresh tokens with reuse detection, password reset by e-mail, TOTP two-step sign-in with recovery codes, and per-organisation OIDC single sign-on with PKCE. Five roles, eleven permissions, scoped API keys. |
 | **Tenant isolation** | Explicit tenant in every unit of work, tenant filters in every repository, and PostgreSQL row-level security with a non-superuser application role ([ADR 0002](docs/adr/0002-tenant-isolation.md)). |
 | **Audit and GDPR** | Append-only audit log of every change with actor, IP and request id. User erasure, a full organisation export as NDJSON, and organisation deletion with typed confirmation. |
-| **Notifications** | Transactional outbox with leases, jittered backoff and dead-lettering to Slack, Teams, webhooks and SMTP. Webhook delivery resolves DNS, rejects non-public addresses and pins the checked IP. |
+| **Notifications and tickets** | Transactional outbox with leases, jittered backoff and dead-lettering to Slack, Teams, webhooks and SMTP, or as issues in GitHub, Jira and Linear with a link back to the system. Tracker tokens are encrypted at rest and never returned. Webhook delivery resolves DNS, rejects non-public addresses and pins the checked IP. |
 | **Observability** | Prometheus RED metrics per route, LLM call metrics and gauges for outbox backlog, stale systems and overdue incidents; alert rules included. Optional OpenTelemetry tracing and Sentry with header scrubbing. JSON logs with request ids. |
 | **Language models** | OpenRouter, Anthropic, Gemini and any OpenAI-compatible endpoint, with separate embedding providers. `annexa-admin doctor` checks every dependency live. |
 

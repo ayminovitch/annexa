@@ -21,6 +21,14 @@ class NotificationChannel(StrEnum):
     SLACK = "slack"
     TEAMS = "teams"
     WEBHOOK = "webhook"
+    GITHUB = "github"
+    JIRA = "jira"
+    LINEAR = "linear"
+
+
+TICKET_CHANNELS = frozenset(
+    {NotificationChannel.GITHUB, NotificationChannel.JIRA, NotificationChannel.LINEAR}
+)
 
 
 @dataclass(kw_only=True)
@@ -32,6 +40,8 @@ class NotificationTarget:
     event_types: frozenset[str]
     created_at: datetime
     active: bool = True
+    options: dict[str, str] = field(default_factory=dict)
+    credentials: str | None = None
 
     def wants(self, event_type: str) -> bool:
         return self.active and ("*" in self.event_types or event_type in self.event_types)
@@ -53,6 +63,8 @@ class OutboxMessage:
     locked_until: datetime | None = None
     sent_at: datetime | None = None
     last_error: str | None = None
+    options: dict[str, str] = field(default_factory=dict)
+    credentials: str | None = None
     rng: random.Random = field(default_factory=random.Random, repr=False, compare=False)
 
     def mark_sent(self, now: datetime) -> None:

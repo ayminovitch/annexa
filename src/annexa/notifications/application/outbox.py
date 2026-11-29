@@ -1,3 +1,5 @@
+import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -15,6 +17,7 @@ from annexa.notifications.domain.outbox import (
 )
 from annexa.shared.application.audit import AuditEvent, AuditTrail
 from annexa.shared.application.events import EventPublisher
+from annexa.shared.application.secrets import SecretCipher
 from annexa.shared.application.uow import UnitOfWork
 from annexa.shared.domain.exceptions import InvalidInputError, NotFoundError
 from annexa.shared.domain.ids import (
@@ -127,6 +130,8 @@ class OutboxEventPublisher(EventPublisher):
                     payload=payload,
                     next_attempt_at=now,
                     created_at=now,
+                    options=dict(target.options),
+                    credentials=target.credentials,
                 )
             )
 
@@ -153,6 +158,8 @@ async def broadcast(
                     payload=payload,
                     next_attempt_at=now,
                     created_at=now,
+                    options=dict(target.options),
+                    credentials=target.credentials,
                 )
             )
             queued += 1
@@ -212,8 +219,69 @@ class OutboxRelayService:
         return DispatchSummary(claimed=len(messages), sent=sent, retried=retried, failed=failed)
 
 
+REPOSITORY = re.compile(r"^(?!\.)[A-Za-z0-9_.-]{1,100}/(?!\.)[A-Za-z0-9_.-]{1,100}$")
+JIRA_PROJECT = re.compile(r"^[A-Z][A-Z0-9_]{1,19}$")
+LINEAR_TEAM = re.compile(r"^[A-Za-z0-9-]{1,64}$")
+REQUIRED_SECRETS: dict[NotificationChannel, tuple[str, ...]] = {
+    NotificationChannel.GITHUB: ("token",),
+    NotificationChannel.JIRA: ("token",),
+    NotificationChannel.LINEAR: ("api_key",),
+}
+ALLOWED_OPTIONS: dict[NotificationChannel, frozenset[str]] = {
+    NotificationChannel.GITHUB: frozenset({"labels"}),
+    NotificationChannel.JIRA: frozenset({"email", "project", "issue_type"}),
+    NotificationChannel.LINEAR: frozenset(),
+}
+
+
+def validate_options(channel: NotificationChannel, options: dict[str, str]) -> dict[str, str]:
+    allowed = ALLOWED_OPTIONS.get(channel, frozenset())
+    unknown = set(options) - allowed
+    if unknown:
+        raise InvalidInputError(
+            f"Unknown options for {channel.value}: {', '.join(sorted(unknown))}."
+        )
+    cleaned = {k: v.strip() for k, v in options.items() if v and v.strip()}
+    if any(len(v) > 200 or any(c in v for c in "\r\n") for v in cleaned.values()):
+        raise InvalidInputError("Options must be single lines of at most 200 characters.")
+    if channel == NotificationChannel.JIRA:
+        if "@" not in cleaned.get("email", ""):
+            raise InvalidInputError(
+                "Jira needs the e-mail address of the account that owns the token."
+            )
+        if not JIRA_PROJECT.match(cleaned.get("project", "")):
+            raise InvalidInputError("Give the Jira project key, such as COMP.")
+        cleaned.setdefault("issue_type", "Task")
+    return cleaned
+
+
+def validate_secrets(channel: NotificationChannel, secrets: dict[str, str]) -> dict[str, str]:
+    required = REQUIRED_SECRETS.get(channel, ())
+    if not required:
+        if secrets:
+            raise InvalidInputError(f"{channel.value} targets don't take secrets.")
+        return {}
+    cleaned = {k: v.strip() for k, v in secrets.items() if k in required and v and v.strip()}
+    missing = [k for k in required if k not in cleaned]
+    if missing:
+        raise InvalidInputError(f"{channel.value} targets need: {', '.join(missing)}.")
+    if any(len(v) > 500 for v in cleaned.values()):
+        raise InvalidInputError("Secrets must be at most 500 characters.")
+    return cleaned
+
+
 def validate_destination(channel: NotificationChannel, destination: str) -> str:
     cleaned = destination.strip()
+    if channel == NotificationChannel.GITHUB:
+        if not REPOSITORY.match(cleaned):
+            raise InvalidInputError("Give the GitHub repository as owner/name.")
+        return cleaned
+    if channel == NotificationChannel.LINEAR:
+        if not LINEAR_TEAM.match(cleaned):
+            raise InvalidInputError("Give the Linear team ID.")
+        return cleaned
+    if channel == NotificationChannel.JIRA:
+        cleaned = cleaned.rstrip("/")
     if channel == NotificationChannel.EMAIL:
         if "@" not in cleaned or len(cleaned) > 255 or any(c in cleaned for c in "\r\n,;"):
             raise InvalidInputError("Give a single valid e-mail address.")
@@ -224,9 +292,15 @@ def validate_destination(channel: NotificationChannel, destination: str) -> str:
 
 
 class NotificationTargetService:
-    def __init__(self, uow_factory: Callable[[Principal], TargetsUnitOfWork], clock: Clock) -> None:
+    def __init__(
+        self,
+        uow_factory: Callable[[Principal], TargetsUnitOfWork],
+        clock: Clock,
+        cipher: SecretCipher,
+    ) -> None:
         self._uow_factory = uow_factory
         self._clock = clock
+        self._cipher = cipher
 
     async def add(
         self,
@@ -235,6 +309,8 @@ class NotificationTargetService:
         channel: NotificationChannel,
         destination: str,
         event_types: set[str],
+        options: dict[str, str] | None = None,
+        secrets: dict[str, str] | None = None,
     ) -> NotificationTarget:
         require(actor, Permission.INTEGRATIONS_MANAGE)
         unknown = event_types - KNOWN_EVENTS
@@ -249,7 +325,11 @@ class NotificationTargetService:
             destination=validate_destination(channel, destination),
             event_types=frozenset(event_types),
             created_at=self._clock.now(),
+            options=validate_options(channel, options or {}),
         )
+        cleaned_secrets = validate_secrets(channel, secrets or {})
+        if cleaned_secrets:
+            target.credentials = self._cipher.encrypt(json.dumps(cleaned_secrets))
         async with self._uow_factory(actor) as uow:
             await uow.notification_targets.add(target)
             await uow.audit.record(

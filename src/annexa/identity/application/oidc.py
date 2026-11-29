@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 from urllib.parse import urlencode
 
-from annexa.identity.application.ports import IdentityUnitOfWork, SecretCipher
+from annexa.identity.application.ports import IdentityUnitOfWork
 from annexa.identity.application.security import (
     TokenSettings,
     create_purpose_token,
@@ -15,6 +15,7 @@ from annexa.identity.application.security import (
 )
 from annexa.identity.domain.entities import User
 from annexa.shared.application.audit import AuditEvent
+from annexa.shared.application.secrets import SecretCipher
 from annexa.shared.domain.actor import Actor
 from annexa.shared.domain.exceptions import AuthenticationError, NotFoundError
 from annexa.shared.domain.ids import TenantId, UserId, generate_uuid
