@@ -92,6 +92,7 @@ nav:
       - Drift checks in CI: ci-integration.md
   - Run it:
       - Operations: operations.md
+      - Host a free demo: free-hosting.md
       - Performance: performance.md
   - Reference:
       - HTTP API: reference/api.md

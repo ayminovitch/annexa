@@ -1,0 +1,42 @@
+services:
+  - type: web
+    name: annexa
+    runtime: docker
+    plan: free
+    dockerfilePath: ./deploy/docker/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/live
+    autoDeploy: true
+    dockerCommand: >-
+      sh -c "alembic upgrade head
+      && export PROMETHEUS_MULTIPROC_DIR=/tmp/annexa-metrics
+      && mkdir -p $PROMETHEUS_MULTIPROC_DIR
+      && exec uvicorn annexa.entrypoints.api:app --host 0.0.0.0 --port 8000 --workers 1
+      --proxy-headers --forwarded-allow-ips '*' --no-server-header"
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: ENVIRONMENT
+        value: production
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: DATABASE_POOL_SIZE
+        value: "3"
+      - key: DEMO_LOGIN_EMAIL
+        value: auditor@nordhr.example
+      - key: PUBLIC_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: MIGRATION_DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: SECRET_ENCRYPTION_KEY
+        sync: false
+      - key: LEDGER_SIGNING_KEY
+        sync: false
+      - key: LLM_PROVIDER
+        value: none

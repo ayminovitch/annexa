@@ -1,6 +1,6 @@
 [project]
 name = "annexa-sdk"
-version = "0.3.0"
+version = "0.4.0"
 description = "Trace LLM calls with PII redaction and record tamper-evident evidence in Annexa"
 readme = "README.md"
 requires-python = ">=3.13"

@@ -42,7 +42,7 @@ wheels = [
 
 [[package]]
 name = "annexa"
-version = "0.3.1"
+version = "0.4.0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
@@ -164,7 +164,7 @@ docs = [{ name = "mkdocs-material", specifier = ">=9.6" }]
 
 [[package]]
 name = "annexa-scanner"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "packages/annexa-scanner" }
 dependencies = [
     { name = "httpx" },
@@ -181,7 +181,7 @@ requires-dist = [
 
 [[package]]
 name = "annexa-sdk"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "packages/annexa-sdk" }
 dependencies = [
     { name = "httpx" },

@@ -1,5 +1,5 @@
 {
-  "name": "@annexa/ai-disclosure",
+  "name": "annexa-ai-disclosure",
   "version": "0.1.0",
   "description": "A drop-in <ai-disclosure> web component for EU AI Act Article 50 notices in chat widgets and generated content.",
   "main": "ai-disclosure.js",

@@ -12,7 +12,7 @@ In production (`ENVIRONMENT=production`), Annexa refuses to start without `JWT_S
 | `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR`. Logs are JSON. |
 | `PUBLIC_URL` | `http://localhost:8000` | The address people use to reach Annexa. Used in links and to decide whether cookies are secure. |
 | `TRUSTED_HOSTS` | `["*"]` | Host names Annexa answers to. Set it in production. |
-| `DATABASE_URL` | local PostgreSQL | `postgresql+asyncpg://` URL for the restricted application role. |
+| `DATABASE_URL` | local PostgreSQL | Connection URL for the restricted application role. A plain `postgresql://` URL from a hosting provider works as it is: Annexa switches it to the async driver, turns `sslmode` into `ssl` and drops `channel_binding`. The same applies to `MIGRATION_DATABASE_URL`. |
 | `DATABASE_POOL_SIZE` | `10` | Connections per process. |
 | `REDIS_URL` | `redis://127.0.0.1:6379/0` | Rate limits, the job queue and the scheduler. |
 | `MAX_REQUEST_BYTES` | `2097152` | Largest request body. Media inspection allows 25 MB. |

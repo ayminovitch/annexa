@@ -1,6 +1,6 @@
 [project]
 name = "annexa-scanner"
-version = "0.3.0"
+version = "0.4.0"
 description = "Find AI SDKs and models in Python code and emit a CycloneDX AI-BOM"
 readme = "README.md"
 requires-python = ">=3.13"

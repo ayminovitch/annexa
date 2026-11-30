@@ -1,13 +1,32 @@
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Self
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_JWT_SECRET = "dev-only-jwt-secret-not-for-production-use-0000"
 DEV_ENCRYPTION_KEY = "ZGV2LW9ubHktZW5jcnlwdGlvbi1rZXktMzJieXRlcyE="
 DEV_LEDGER_KEY = "ZGV2LW9ubHktbGVkZ2VyLXNpZ25pbmcta2V5LTMyYiE"
+
+
+ASYNC_SCHEME = "postgresql+asyncpg"
+PLAIN_SCHEMES = {"postgres", "postgresql", "postgresql+psycopg", "postgresql+psycopg2"}
+DROPPED_QUERY_KEYS = {"channel_binding", "options", "target_session_attrs"}
+
+
+def normalise_database_url(url: str) -> str:
+    parts = urlsplit(url.strip())
+    scheme = ASYNC_SCHEME if parts.scheme in PLAIN_SCHEMES else parts.scheme
+    if scheme != ASYNC_SCHEME:
+        return url.strip()
+    query: list[tuple[str, str]] = []
+    for key, value in parse_qsl(parts.query, keep_blank_values=True):
+        if key in DROPPED_QUERY_KEYS:
+            continue
+        query.append(("ssl" if key == "sslmode" else key, value))
+    return urlunsplit((scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
 
 
 type LLMProviderName = Literal["none", "gemini", "openai_compatible", "openrouter", "anthropic"]
@@ -96,6 +115,11 @@ class Settings(BaseSettings):
     home_daily_goal: int = Field(default=3, ge=1, le=20)
 
     trusted_hosts: list[str] = ["*"]
+
+    @field_validator("database_url")
+    @classmethod
+    def _normalise_database_url(cls, value: str) -> str:
+        return normalise_database_url(value)
 
     @property
     def is_production(self) -> bool:

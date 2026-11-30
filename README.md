@@ -149,6 +149,7 @@ Anthropic (`LLM_PROVIDER=anthropic`), Gemini and OpenAI-compatible servers such 
 ## Deploy
 
 - **AWS:** [deploy/terraform/aws](deploy/terraform/aws) runs the API, worker and scheduler on ECS Fargate with RDS PostgreSQL 17, ElastiCache Valkey, an ALB and Secrets Manager. Validated with `terraform validate` and tflint in CI.
+- **Free demo:** [render.yaml](render.yaml) deploys the web app on Render's free plan with a Neon database and Upstash Redis, and a scheduled GitHub workflow runs the background jobs and resets the demo nightly. Step by step: [docs/free-hosting.md](docs/free-hosting.md).
 - **Anywhere with containers:** `docker-compose.yaml` is the reference topology. Operations, secrets, backups and key rotation: [docs/operations.md](docs/operations.md).
 - **Releases:** tagged releases publish multi-arch images to `ghcr.io/ayminovitch/annexa`, signed with Sigstore cosign, with build provenance, an SPDX SBOM and Annexa's own AI-BOM attached.
 
@@ -156,7 +157,7 @@ Anthropic (`LLM_PROVIDER=anthropic`), Gemini and OpenAI-compatible servers such 
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: ayminovitch/annexa@v0.3.1
+- uses: ayminovitch/annexa@v0.4.0
   with:
     webhook-url: ${{ vars.ANNEXA_URL }}/webhooks/ci/${{ vars.ANNEXA_ORGANISATION_ID }}
     webhook-secret: ${{ secrets.ANNEXA_WEBHOOK_SECRET }}

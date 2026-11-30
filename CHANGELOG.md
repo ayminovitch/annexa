@@ -4,8 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-30
+
 ### Added
 
+- Free hosting for a public demo: `render.yaml` runs the web app on Render's free plan with a Neon database and Upstash Redis, and the `Hosted jobs` workflow sends notifications and signs checkpoints every 30 minutes and runs every job nightly. Guide: *Host a free demo*.
+- `annexa-admin run-jobs` runs the scheduled jobs once, for hosts without the worker and scheduler, and `annexa-admin reset-demo` rebuilds the demo organisation.
+- Database URLs from hosting providers work as they are: `postgresql://` and `sslmode` are converted for the async driver.
+- A workflow publishes the `<ai-disclosure>` web component to npm on `disclosure-v*` tags.
 - Home: the console opens on a deck of the tasks that need you, built from the records (reviews, drafts to screen, stale systems, Article 50 gaps, supplier questionnaires, missing evidence, monitoring alerts, serious incidents, AI literacy, regulation changes and rule-pack dates within three weeks). Cards are sorted late, due and later, filtered by what your role can do, and say why they matter and how many readiness points they add. Act with **E**, snooze to Monday with **S**, or hand a card to a colleague with **H** (recorded as `task.assigned`). A daily goal ring (`HOME_DAILY_GOAL`), the road to the next deadline through Registered, Classified, Evidenced and Audit-ready, and eight weeks of team momentum from the audit log. Migration `0012`.
 - Slack approvals: a `slack_app` notification target posts with a bot token, and `assessment.requested` messages get **Approve as proposed** and **Send back** buttons. Each opens a dialog for the reason, then records the decision under the Annexa account whose e-mail matches the Slack user, with the same permissions and four-eyes rule as the console, and updates the message. Requests to `/integrations/slack/{target_id}/interactions` are checked against the app's signing secret. Migration `0011`.
 - Tickets: notification targets can open issues in GitHub Issues, Jira or Linear for any event, with a link back to the system. Tokens are passed as `secrets`, encrypted with `SECRET_ENCRYPTION_KEY`, and never returned (`has_secrets` instead). Jira and GitHub take `options` such as the project key and labels. Migration `0010`.
@@ -32,6 +38,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- The web component's npm package is named `annexa-ai-disclosure`.
 - Copyright and authorship are recorded throughout: a NOTICE file, the copyright line in LICENSE, author details in every package, and author labels on the container image.
 - A new console design: a dark blue sidebar with every section and its pages replaces the top tabs, colours follow the EU flag (deep blue for actions, gold for highlights), the register's next deadline and timeline sit in a dark panel like Home's road card, and every page uses the same white panels, status pills, toasts and larger form controls. Long system pages get a section bar that stays at the top, and the sign-in page counts down to the next AI Act date. Dropdowns match the other fields, the **Suppliers** page shows the tool catalogue as cards you can add with one click, and **Ask the Act** suggests common questions to start from.
 - The console's menu is now Home, Systems (register, reviews, incidents), People (AI literacy, suppliers), Reports (frameworks, trust page, regulation watch, audit log), Ask the Act and Settings, in the sidebar. The register moved from `/console` to `/console/systems`.
@@ -53,15 +60,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
-- The console's menu is now Home, Systems (register, reviews, incidents), People (AI literacy, suppliers), Reports (frameworks, trust page, regulation watch, audit log), Ask the Act and Settings, in the sidebar. The register moved from `/console` to `/console/systems`.
-- Recent regulation changes show as cards on Home instead of a notice on the register.
 - Published the LLM screening results: 57/60 on the regression set and 19/20 on the held-out set with `google/gemini-2.5-flash`.
 
 ## [0.3.0] - 2026-11-28
 
 ### Added
 
-- Home: the console opens on a deck of the tasks that need you, built from the records (reviews, drafts to screen, stale systems, Article 50 gaps, supplier questionnaires, missing evidence, monitoring alerts, serious incidents, AI literacy, regulation changes and rule-pack dates within three weeks). Cards are sorted late, due and later, filtered by what your role can do, and say why they matter and how many readiness points they add. Act with **E**, snooze to Monday with **S**, or hand a card to a colleague with **H** (recorded as `task.assigned`). A daily goal ring (`HOME_DAILY_GOAL`), the road to the next deadline through Registered, Classified, Evidenced and Audit-ready, and eight weeks of team momentum from the audit log. Migration `0012`.
 - Web console at `/console`: register with deadline timeline, system pages, review queue, incidents, Ask the Act, audit log and settings.
 - Rotating refresh tokens with reuse detection, logout, password reset by e-mail and password change.
 - TOTP two-step sign-in with recovery codes and QR enrolment.
@@ -81,8 +85,6 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
-- The console's menu is now Home, Systems (register, reviews, incidents), People (AI literacy, suppliers), Reports (frameworks, trust page, regulation watch, audit log), Ask the Act and Settings, in the sidebar. The register moved from `/console` to `/console/systems`.
-- Recent regulation changes show as cards on Home instead of a notice on the register.
 - `POST /auth/token` returns a refresh token, or an MFA challenge when two-step sign-in is on.
 - Access tokens are re-validated against the user on every request, so deactivation and erasure take effect immediately.
 - The audit log needs the new `audit:read` permission, held by owners, admins, compliance officers and auditors.
@@ -93,7 +95,6 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
-- Home: the console opens on a deck of the tasks that need you, built from the records (reviews, drafts to screen, stale systems, Article 50 gaps, supplier questionnaires, missing evidence, monitoring alerts, serious incidents, AI literacy, regulation changes and rule-pack dates within three weeks). Cards are sorted late, due and later, filtered by what your role can do, and say why they matter and how many readiness points they add. Act with **E**, snooze to Monday with **S**, or hand a card to a colleague with **H** (recorded as `task.assigned`). A daily goal ring (`HOME_DAILY_GOAL`), the road to the next deadline through Registered, Classified, Evidenced and Audit-ready, and eight weeks of team momentum from the audit log. Migration `0012`.
 - Production-grade platform: tenant isolation with row-level security, transactional outbox, idempotent evidence ingestion, signed CI webhooks with drift detection, EUR-Lex ingestion and cited answers, persisted assessments with optional four-eyes approval, rule pack dates updated for the Digital Omnibus.
 - Hardened container image, Compose stack and CI with migration round-trips, coverage and dependency audit.
 - Redesigned demo dashboard.
@@ -102,6 +103,5 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
-- Home: the console opens on a deck of the tasks that need you, built from the records (reviews, drafts to screen, stale systems, Article 50 gaps, supplier questionnaires, missing evidence, monitoring alerts, serious incidents, AI literacy, regulation changes and rule-pack dates within three weeks). Cards are sorted late, due and later, filtered by what your role can do, and say why they matter and how many readiness points they add. Act with **E**, snooze to Monday with **S**, or hand a card to a colleague with **H** (recorded as `task.assigned`). A daily goal ring (`HOME_DAILY_GOAL`), the road to the next deadline through Registered, Classified, Evidenced and Audit-ready, and eight weeks of team momentum from the audit log. Migration `0012`.
 - First version: register of AI systems, keyword screening, rule pack, evidence ledger, scanner and SDK.
 

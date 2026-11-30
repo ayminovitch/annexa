@@ -1,0 +1,51 @@
+name: Hosted jobs
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+    - cron: "40 3 * * *"
+  workflow_dispatch:
+    inputs:
+      reset-demo:
+        description: Delete the demo organisation and create it again
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hosted-jobs
+  cancel-in-progress: false
+
+jobs:
+  run:
+    if: vars.ANNEXA_HOSTED_JOBS == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: hosted
+    env:
+      ENVIRONMENT: production
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DATABASE_POOL_SIZE: "2"
+      REDIS_URL: ${{ secrets.REDIS_URL }}
+      JWT_SECRET: ${{ secrets.JWT_SECRET }}
+      SECRET_ENCRYPTION_KEY: ${{ secrets.SECRET_ENCRYPTION_KEY }}
+      LEDGER_SIGNING_KEY: ${{ secrets.LEDGER_SIGNING_KEY }}
+      PUBLIC_URL: ${{ vars.ANNEXA_URL }}
+      LLM_PROVIDER: none
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --frozen --no-dev --all-packages
+      - name: Send notifications and sign checkpoints
+        if: github.event.schedule == '*/30 * * * *'
+        run: uv run annexa-admin run-jobs --only outbox --only checkpoints
+      - name: Run every job
+        if: github.event.schedule == '40 3 * * *' || github.event_name == 'workflow_dispatch'
+        run: uv run annexa-admin run-jobs
+      - name: Reset the demo
+        if: (github.event.schedule == '40 3 * * *' && vars.ANNEXA_RESET_DEMO == 'true') || inputs.reset-demo
+        env:
+          DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+        run: uv run annexa-admin reset-demo --password "$DEMO_PASSWORD" > /dev/null

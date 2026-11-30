@@ -1,4 +1,4 @@
-# @annexa/ai-disclosure
+# annexa-ai-disclosure
 
 A dependency-free `<ai-disclosure>` web component that shows EU AI Act Article 50 notices in chat widgets and beside generated content. The wording matches the notices Annexa generates, in English, French, German and Spanish.
 
@@ -53,7 +53,7 @@ The `box` and `text` parts can be styled with `ai-disclosure::part(box)`.
 ## Use the wording without the element
 
 ```js
-const { disclosureText } = require("@annexa/ai-disclosure");
+const { disclosureText } = require("annexa-ai-disclosure");
 
 disclosureText({ variant: "first-message", system: "Ava", org: "Acme Bank", lang: "fr" });
 ```

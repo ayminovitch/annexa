@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from annexa.assessment.application.keyword_classifier import KeywordClassifier
 from annexa.compliance.infrastructure.c2pa_signer import make_test_certificate
+from annexa.config.settings import normalise_database_url
 from annexa.documents.infrastructure.audit_pack import verify_pack
 from annexa.entrypoints.demo_seed import (
     AUDITOR_EMAIL,
@@ -18,10 +19,13 @@ from annexa.entrypoints.demo_seed import (
     ENGINEER_EMAIL,
     OFFICER_EMAIL,
     OWNER_EMAIL,
+    DemoSeedResult,
+    reset_demo,
     seed_demo,
 )
 from annexa.entrypoints.di import Container
 from annexa.entrypoints.http.app import create_app
+from annexa.entrypoints.worker import apply_retention, purge_deliveries, relay_outbox
 from annexa.evals.runner import (
     KEYWORD_BASELINE_MIN_ACCURACY,
     EvalReport,
@@ -89,7 +93,7 @@ def db_init(
         raise typer.Exit(code=2)
 
     async def work() -> list[str]:
-        engine = create_async_engine(owner_url)
+        engine = create_async_engine(normalise_database_url(owner_url))
         done: list[str] = []
         try:
             async with engine.begin() as conn:
@@ -127,7 +131,19 @@ def seed_demo_command(
         str | None, typer.Option(help="Password for the demo accounts. Random if omitted.")
     ] = None,
 ) -> None:
-    result = _run(lambda c: seed_demo(c, password))
+    _print_demo(_run(lambda c: seed_demo(c, password)))
+
+
+@app.command("reset-demo", help="Delete the demo organisation and create it again.")
+def reset_demo_command(
+    password: Annotated[
+        str | None, typer.Option(help="Password for the demo accounts. Random if omitted.")
+    ] = None,
+) -> None:
+    _print_demo(_run(lambda c: reset_demo(c, password)))
+
+
+def _print_demo(result: DemoSeedResult) -> None:
     typer.echo(f"Organisation:  {DEMO_TENANT} ({result.tenant_id})")
     typer.echo(f"Systems:       {result.systems}")
     typer.echo(
@@ -368,3 +384,65 @@ def watch_regulation() -> None:
         f"Checked {summary.checked} sources: {summary.changed} changed, "
         f"{summary.failed} couldn't be read, {summary.notified} notifications queued."
     )
+
+
+JOBS = ("outbox", "checkpoints", "monitoring", "regulation", "retention", "deliveries")
+
+
+async def _run_jobs(container: Container, chosen: tuple[str, ...]) -> list[str]:
+    lines: list[str] = []
+    if "outbox" in chosen:
+        totals = {"sent": 0, "retried": 0, "failed": 0}
+        for _ in range(20):
+            summary = await relay_outbox(container)
+            for key in totals:
+                totals[key] += summary[key]
+            if summary["claimed"] == 0:
+                break
+        lines.append(
+            f"outbox: {totals['sent']} sent, {totals['retried']} retried, {totals['failed']} failed"
+        )
+    if "checkpoints" in chosen:
+        signed = await container.evidence.create_checkpoints()
+        lines.append(f"checkpoints: {signed} signed")
+    if "monitoring" in chosen:
+        checked = await container.monitoring.check_all()
+        lines.append(f"monitoring: {checked.checked} systems checked, {checked.alerted} alerted")
+    if "regulation" in chosen:
+        if container.settings.regulation_watch_enabled:
+            watched = await container.regulation_watch.check_all()
+            lines.append(
+                f"regulation: {watched.checked} sources checked, {watched.changed} changed, "
+                f"{watched.failed} couldn't be read"
+            )
+        else:
+            lines.append("regulation: switched off")
+    if "retention" in chosen:
+        removed = await apply_retention(container)
+        lines.append(
+            f"retention: {removed['evidence']} evidence entries and "
+            f"{removed['audit_events']} audit events removed"
+        )
+    if "deliveries" in chosen:
+        purged = await purge_deliveries(container)
+        lines.append(f"deliveries: {purged} old webhook deliveries removed")
+    return lines
+
+
+@app.command(
+    "run-jobs",
+    help="Run the scheduled background jobs once, for hosts without a worker and scheduler.",
+)
+def run_jobs(
+    only: Annotated[
+        list[str] | None,
+        typer.Option("--only", help=f"Run just these jobs: {', '.join(JOBS)}. Repeatable."),
+    ] = None,
+) -> None:
+    chosen = tuple(only) if only else JOBS
+    unknown = [job for job in chosen if job not in JOBS]
+    if unknown:
+        typer.echo(f"Unknown job: {', '.join(unknown)}. Choose from {', '.join(JOBS)}.", err=True)
+        raise typer.Exit(code=2)
+    for line in _run(lambda c: _run_jobs(c, chosen)):
+        typer.echo(line)

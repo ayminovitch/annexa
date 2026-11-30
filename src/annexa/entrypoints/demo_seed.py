@@ -202,3 +202,12 @@ async def seed_demo(container: Container, password: str | None = None) -> DemoSe
             )
     await container.evidence.create_checkpoints()
     return DemoSeedResult(tenant_id=str(tenant_id), password=chosen, systems=len(SPECS))
+
+
+async def reset_demo(container: Container, password: str | None = None) -> DemoSeedResult:
+    async with container.uow(bypass=True) as uow:
+        owner_user = await uow.users.get_by_email(OWNER_EMAIL)
+    if owner_user is not None:
+        owner = await _principal(container, owner_user)
+        await container.compliance.delete_tenant(owner, DEMO_TENANT)
+    return await seed_demo(container, password)

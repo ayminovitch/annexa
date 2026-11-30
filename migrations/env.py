@@ -22,7 +22,7 @@ import annexa.notifications.infrastructure.orm
 import annexa.regulation.infrastructure.orm
 import annexa.regulation.infrastructure.watch
 import annexa.shared.infrastructure.audit
-from annexa.config.settings import get_settings
+from annexa.config.settings import get_settings, normalise_database_url
 from annexa.shared.infrastructure.database import Base
 
 config = context.config
@@ -45,7 +45,8 @@ _ = (
 
 
 def database_url() -> str:
-    return os.environ.get("MIGRATION_DATABASE_URL") or get_settings().database_url
+    explicit = os.environ.get("MIGRATION_DATABASE_URL")
+    return normalise_database_url(explicit) if explicit else get_settings().database_url
 
 
 def run_migrations_offline() -> None:

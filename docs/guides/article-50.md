@@ -141,7 +141,7 @@ Without `lang`, the component follows the page's `<html lang>` and falls back to
 To build the wording yourself, for example in a server-rendered chat or a voice bot, install the package and call `disclosureText`:
 
 ```js
-const { disclosureText } = require("@annexa/ai-disclosure");
+const { disclosureText } = require("annexa-ai-disclosure");
 disclosureText({ variant: "first-message", system: "Ava", org: "Acme Bank", lang: "de" });
 ```
 

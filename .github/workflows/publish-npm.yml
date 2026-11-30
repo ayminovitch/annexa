@@ -1,0 +1,33 @@
+name: Publish web component
+
+on:
+  push:
+    tags: ["disclosure-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: packages/annexa-disclosure
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Check the tag matches the package version
+        run: |
+          declared=$(node -p "require('./package.json').version")
+          test "$declared" = "${GITHUB_REF_NAME#disclosure-v}" || { echo "Tag does not match $declared"; exit 1; }
+      - run: node --test
+      - run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
