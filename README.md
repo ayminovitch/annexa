@@ -11,6 +11,8 @@
 
 **[Try the live demo](https://annexa-nc1l.onrender.com/console/login)**: click *Explore the demo* to look around a sample organisation as a read-only auditor. It runs on a free server, so the first visit can take up to a minute to wake up.
 
+https://github.com/user-attachments/assets/5114f529-a3bf-49ee-9ed9-38ca507b2afc
+
 ![Home in the Annexa console: the task deck, today's goal, the road to the next deadline and team momentum](docs/images/console-home.png)
 
 ![The register: deadline timeline and AI systems](docs/images/console-register.png)
