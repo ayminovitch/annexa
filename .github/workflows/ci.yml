@@ -101,7 +101,7 @@ jobs:
         working-directory: packages/annexa-disclosure
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Test the disclosure component
