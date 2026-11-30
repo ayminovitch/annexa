@@ -5,6 +5,7 @@ description = "Find AI SDKs and models in Python code and emit a CycloneDX AI-BO
 readme = "README.md"
 requires-python = ">=3.13"
 license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Aymen Hammami", email = "hello@aymen-hammami.com" }]
 keywords = ["eu-ai-act", "ai-bom", "cyclonedx", "compliance", "llm"]
 classifiers = [
@@ -24,7 +25,7 @@ annexa-scan = "annexa_scanner.cli:app"
 
 [project.urls]
 Homepage = "https://github.com/ayminovitch/annexa"
-Documentation = "https://github.com/ayminovitch/annexa/tree/master/docs"
+Documentation = "https://ayminovitch.github.io/annexa/"
 Issues = "https://github.com/ayminovitch/annexa/issues"
 
 [build-system]

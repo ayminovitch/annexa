@@ -4,7 +4,8 @@ site_url: https://ayminovitch.github.io/annexa/
 repo_url: https://github.com/ayminovitch/annexa
 repo_name: ayminovitch/annexa
 edit_uri: edit/master/docs/
-copyright: Apache 2.0. Annexa is software, not legal advice.
+copyright: Copyright 2026 Aymen Hammami. Apache License 2.0. Annexa is software, not legal advice.
+site_author: Aymen Hammami
 
 theme:
   name: material

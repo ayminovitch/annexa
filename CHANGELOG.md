@@ -32,6 +32,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- Copyright and authorship are recorded throughout: a NOTICE file, the copyright line in LICENSE, author details in every package, and author labels on the container image.
 - A new console design: a dark blue sidebar with every section and its pages replaces the top tabs, colours follow the EU flag (deep blue for actions, gold for highlights), the register's next deadline and timeline sit in a dark panel like Home's road card, and every page uses the same white panels, status pills, toasts and larger form controls. Long system pages get a section bar that stays at the top, and the sign-in page counts down to the next AI Act date. Dropdowns match the other fields, the **Suppliers** page shows the tool catalogue as cards you can add with one click, and **Ask the Act** suggests common questions to start from.
 - The console's menu is now Home, Systems (register, reviews, incidents), People (AI literacy, suppliers), Reports (frameworks, trust page, regulation watch, audit log), Ask the Act and Settings, in the sidebar. The register moved from `/console` to `/console/systems`.
 - Recent regulation changes show as cards on Home instead of a notice on the register.

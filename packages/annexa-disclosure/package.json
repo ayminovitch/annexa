@@ -4,12 +4,14 @@
   "description": "A drop-in <ai-disclosure> web component for EU AI Act Article 50 notices in chat widgets and generated content.",
   "main": "ai-disclosure.js",
   "browser": "ai-disclosure.js",
-  "files": ["ai-disclosure.js", "README.md"],
+  "files": ["ai-disclosure.js", "README.md", "LICENSE", "NOTICE"],
   "scripts": {
     "test": "node --test"
   },
   "keywords": ["eu-ai-act", "article-50", "ai-disclosure", "web-component", "transparency"],
   "license": "Apache-2.0",
+  "author": "Aymen Hammami <hello@aymen-hammami.com> (https://aymen-hammami.com)",
+  "homepage": "https://ayminovitch.github.io/annexa/",
   "repository": {
     "type": "git",
     "url": "https://github.com/ayminovitch/annexa.git",

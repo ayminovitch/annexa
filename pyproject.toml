@@ -3,8 +3,11 @@ name = "annexa"
 version = "0.3.1"
 description = "EU AI Act compliance as code"
 license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 readme = "README.md"
 requires-python = ">=3.13"
+authors = [{ name = "Aymen Hammami", email = "hello@aymen-hammami.com" }]
+maintainers = [{ name = "Aymen Hammami", email = "hello@aymen-hammami.com" }]
 dependencies = [
     "fastapi>=0.115.4",
     "uvicorn>=0.32.0",
@@ -36,6 +39,12 @@ dependencies = [
     "python-docx>=1.1",
     "reportlab>=4.2",
 ]
+
+[project.urls]
+Homepage = "https://github.com/ayminovitch/annexa"
+Documentation = "https://ayminovitch.github.io/annexa/"
+Issues = "https://github.com/ayminovitch/annexa/issues"
+Author = "https://aymen-hammami.com"
 
 [project.scripts]
 annexa-admin = "annexa.entrypoints.cli:app"

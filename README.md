@@ -239,7 +239,7 @@ Integration tests run against PostgreSQL as the restricted application role, so 
 
 ## License
 
-[Apache License 2.0](LICENSE). The console bundles [Familjen Grotesk](https://github.com/Familjen-Sthlm/Familjen-Grotesk) and [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) under the SIL Open Font License and [htmx](https://htmx.org) under the Zero-Clause BSD License; their license texts are in `src/annexa/entrypoints/static/`.
+Copyright 2026 Aymen Hammami. Licensed under the [Apache License 2.0](LICENSE); keep the [NOTICE](NOTICE) file with any copy or derived work. The Annexa name isn't covered by the license. The console bundles [Familjen Grotesk](https://github.com/Familjen-Sthlm/Familjen-Grotesk) and [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) under the SIL Open Font License and [htmx](https://htmx.org) under the Zero-Clause BSD License; their license texts are in `src/annexa/entrypoints/static/`.
 
 ## Author
 

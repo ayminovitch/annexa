@@ -9,9 +9,9 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 WORKDIR /app
 
-COPY pyproject.toml uv.lock README.md ./
-COPY packages/annexa-scanner/pyproject.toml packages/annexa-scanner/README.md ./packages/annexa-scanner/
-COPY packages/annexa-sdk/pyproject.toml packages/annexa-sdk/README.md ./packages/annexa-sdk/
+COPY pyproject.toml uv.lock README.md LICENSE NOTICE ./
+COPY packages/annexa-scanner/pyproject.toml packages/annexa-scanner/README.md packages/annexa-scanner/LICENSE packages/annexa-scanner/NOTICE ./packages/annexa-scanner/
+COPY packages/annexa-sdk/pyproject.toml packages/annexa-sdk/README.md packages/annexa-sdk/LICENSE packages/annexa-sdk/NOTICE ./packages/annexa-sdk/
 
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --all-packages --extra observability --no-install-workspace
@@ -24,6 +24,15 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 
 FROM python:3.13-slim-trixie AS runtime
+
+LABEL org.opencontainers.image.title="Annexa" \
+      org.opencontainers.image.description="EU AI Act compliance as code" \
+      org.opencontainers.image.authors="Aymen Hammami <hello@aymen-hammami.com>" \
+      org.opencontainers.image.vendor="Aymen Hammami" \
+      org.opencontainers.image.licenses="Apache-2.0" \
+      org.opencontainers.image.url="https://github.com/ayminovitch/annexa" \
+      org.opencontainers.image.source="https://github.com/ayminovitch/annexa" \
+      org.opencontainers.image.documentation="https://ayminovitch.github.io/annexa/"
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
@@ -47,7 +56,7 @@ RUN apt-get update \
 WORKDIR /app
 
 COPY --from=builder --chown=annexa:annexa /app/.venv /app/.venv
-COPY --chown=annexa:annexa alembic.ini ./
+COPY --chown=annexa:annexa LICENSE NOTICE alembic.ini ./
 COPY --chown=annexa:annexa migrations ./migrations
 COPY --chown=annexa:annexa rulepacks ./rulepacks
 COPY --chown=annexa:annexa catalog ./catalog
