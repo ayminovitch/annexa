@@ -25,7 +25,6 @@ from annexa.entrypoints.demo_seed import (
 )
 from annexa.entrypoints.di import Container
 from annexa.entrypoints.http.app import create_app
-from annexa.entrypoints.worker import apply_retention, purge_deliveries, relay_outbox
 from annexa.evals.runner import (
     KEYWORD_BASELINE_MIN_ACCURACY,
     EvalReport,
@@ -390,6 +389,8 @@ JOBS = ("outbox", "checkpoints", "monitoring", "regulation", "retention", "deliv
 
 
 async def _run_jobs(container: Container, chosen: tuple[str, ...]) -> list[str]:
+    from annexa.entrypoints.worker import apply_retention, purge_deliveries, relay_outbox
+
     lines: list[str] = []
     if "outbox" in chosen:
         totals = {"sent": 0, "retried": 0, "failed": 0}
