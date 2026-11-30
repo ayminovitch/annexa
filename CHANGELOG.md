@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- The public demo signs visitors in as the compliance officer, so they can try every feature; the data resets every night. A shared demo account may now have any role that can't manage users, API keys or integrations, and its password and two-step sign-in still can't be changed.
+- The demo organisation now has AI literacy training records for eight people, two suppliers with one questionnaire answered, and a published trust page.
+
 ## [0.4.1] - 2026-11-30
 
 ### Added

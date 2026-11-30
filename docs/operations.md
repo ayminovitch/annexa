@@ -135,7 +135,7 @@ cosign verify ghcr.io/ayminovitch/annexa:0.4.1 \
 
 ## Run a public demo
 
-A public demo lets people explore Annexa without installing it. Visitors enter a sample organisation as an auditor with one click, so they can open every page and change nothing.
+A public demo lets people explore Annexa without installing it. Visitors enter a sample organisation with one click, as its compliance officer to try everything or as its auditor to only look.
 
 Use a dedicated instance with its own database. Never turn this on for an instance with real data: anyone who finds it can read the demo organisation.
 
@@ -151,9 +151,11 @@ Use a dedicated instance with its own database. Never turn this on for an instan
 3. Turn on the one-click entry and restart:
 
     ```bash
-    DEMO_LOGIN_EMAIL=auditor@nordhr.example
+    DEMO_LOGIN_EMAIL=compliance@nordhr.example
     ```
 
-The sign-in page now offers **Explore the demo**. Annexa only allows this for an active account with the auditor role, and refuses password and two-step sign-in changes on it, so visitors can't take the account over or lock others out. Each entry is recorded in the audit log as `auth.demo_login` and counts towards the sign-in rate limit.
+    Use `auditor@nordhr.example` instead for a read-only demo.
 
-Because the auditor can't change data, the demo needs no nightly reset. Set `DASHBOARD_DEMO_ENABLED=true` as well if you want the public sample dashboard at `/dashboard`.
+The sign-in page now offers **Explore the demo**. Annexa only allows this for an active account whose role can't manage users, API keys or integrations, so a demo can never be an owner or admin, and it refuses password and two-step sign-in changes on that account, so visitors can't take it over or lock others out. Each entry is recorded in the audit log as `auth.demo_login` and counts towards the sign-in rate limit.
+
+With the compliance officer, visitors can change the demo data, so rebuild it every night with `annexa-admin reset-demo`; the *Hosted jobs* workflow in [Host a free demo](free-hosting.md) does this for you. A read-only auditor demo needs no reset. Set `DASHBOARD_DEMO_ENABLED=true` as well if you want the public sample dashboard at `/dashboard`.

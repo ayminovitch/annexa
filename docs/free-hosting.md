@@ -73,7 +73,7 @@ In your GitHub repository's settings:
 2. Under **Secrets and variables**, **Actions**, **Variables**, add `ANNEXA_HOSTED_JOBS` = `true`, `ANNEXA_URL` = your Render address, and `ANNEXA_RESET_DEMO` = `true` to reset the demo every night.
 3. Under **Actions**, open **Hosted jobs**, click **Run workflow**, tick **Delete the demo organisation and create it again**, and run it. This creates *NordHR GmbH* with its sample systems.
 
-The sign-in page now has **Explore the demo**, which signs visitors in as the read-only auditor. Every 30 minutes the workflow sends queued notifications and signs evidence checkpoints; every night at 03:40 UTC it runs every job and, with `ANNEXA_RESET_DEMO`, rebuilds the demo so visitors always see fresh dates.
+The sign-in page now has **Explore the demo**, which signs visitors in as the compliance officer, so they can try every feature. Every 30 minutes the workflow sends queued notifications and signs evidence checkpoints; every night at 03:40 UTC it runs every job and, with `ANNEXA_RESET_DEMO`, rebuilds the demo so visitors always see fresh dates.
 
 ## 7. Optional: Ask the Act
 

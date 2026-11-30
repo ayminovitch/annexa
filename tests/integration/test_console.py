@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable
 import pytest
 from httpx import AsyncClient
 
-from annexa.entrypoints.demo_seed import AUDITOR_EMAIL, OFFICER_EMAIL, seed_demo
+from annexa.entrypoints.demo_seed import AUDITOR_EMAIL, OFFICER_EMAIL, OWNER_EMAIL, seed_demo
 from annexa.entrypoints.di import Container
 from tests.integration.conftest import PASSWORD, Org
 
@@ -249,7 +249,7 @@ async def test_seed_demo_populates_a_tenant(client: AsyncClient, container: Cont
     assert "Qualified applicants filtered out" in incidents
 
 
-async def test_public_demo_signs_visitors_in_as_the_auditor(
+async def test_public_demo_signs_visitors_in_as_the_compliance_officer(
     client: AsyncClient, container: Container, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     login = (await client.get("/console/login", headers=HTML)).text
@@ -260,21 +260,17 @@ async def test_public_demo_signs_visitors_in_as_the_auditor(
     assert "annexa_session" not in refused.cookies
 
     await seed_demo(container, "demo-password-2026")
-    monkeypatch.setattr(container.auth, "_demo_email", AUDITOR_EMAIL)
+    monkeypatch.setattr(container.auth, "_demo_email", OFFICER_EMAIL)
     login = (await client.get("/console/login", headers=HTML)).text
     assert "Explore the demo" in login
+    assert "no password needed" in login
     entered = await client.post("/console/demo", data={"csrf": token})
     assert entered.status_code == 303
+    home = (await client.get("/console", headers=HTML)).text
+    assert 'class="who">Compliance officer' in home
+    assert "Nothing needs you right now" not in home
     overview = (await client.get("/console/systems", headers=HTML)).text
-    assert "Candidate Screener" in overview and 'class="who">Auditor' in overview
-    assert "Getting started" not in overview
-    assert "Add a system" not in overview
-    chatbot = next(
-        line for line in overview.splitlines() if "HR Policy Chatbot" in line and "href" in line
-    )
-    href = chatbot.split('href="')[1].split('"')[0]
-    page = (await client.get(f"{href}/transparency", headers=HTML)).text
-    assert "Action needed" in page
+    assert "Candidate Screener" in overview and "Add a system" in overview
 
     session_token = client.cookies.get("annexa_csrf") or ""
     mfa = await client.post(
@@ -282,10 +278,38 @@ async def test_public_demo_signs_visitors_in_as_the_auditor(
     )
     assert mfa.status_code == 403
     assert "can&#39;t be changed" in mfa.text or "can't be changed" in mfa.text
+    password = await client.post(
+        "/console/settings/password",
+        data={
+            "csrf": session_token,
+            "current_password": "demo-password-2026",
+            "new_password": "another-demo-password-2027",
+        },
+        headers=HTML,
+    )
+    assert password.status_code == 303
+    assert password.headers["location"].endswith("/console/settings")
 
-    monkeypatch.setattr(container.auth, "_demo_email", OFFICER_EMAIL)
+    monkeypatch.setattr(container.auth, "_demo_email", AUDITOR_EMAIL)
+    auditor = await client.post("/console/demo", data={"csrf": session_token})
+    assert auditor.status_code == 303
+
+    monkeypatch.setattr(container.auth, "_demo_email", OWNER_EMAIL)
     escalation = await client.post("/console/demo", data={"csrf": session_token})
     assert escalation.status_code != 303
+
+
+async def test_demo_seed_fills_literacy_suppliers_and_trust_page(
+    client: AsyncClient, container: Container
+) -> None:
+    await seed_demo(container, "demo-password-2026")
+    await sign_in(client, OFFICER_EMAIL, "demo-password-2026")
+    literacy = (await client.get("/console/literacy", headers=HTML)).text
+    assert "Lena Vogt" in literacy and "No people yet" not in literacy
+    suppliers = (await client.get("/console/suppliers", headers=HTML)).text
+    assert "Helpwise AI GmbH" in suppliers and "Brieflet Ltd" in suppliers
+    trust = (await client.get("/trust/nordhr", headers=HTML)).text
+    assert "How NordHR uses AI" in trust and "HR Policy Chatbot" in trust
 
 
 async def test_login_page_counts_down_to_the_next_ai_act_date(

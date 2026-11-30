@@ -21,7 +21,7 @@ services:
       - key: DATABASE_POOL_SIZE
         value: "3"
       - key: DEMO_LOGIN_EMAIL
-        value: auditor@nordhr.example
+        value: compliance@nordhr.example
       - key: PUBLIC_URL
         sync: false
       - key: DATABASE_URL

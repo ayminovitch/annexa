@@ -36,6 +36,15 @@ API_KEY_ALLOWED_SCOPES: frozenset[Permission] = frozenset(
 )
 
 
+DEMO_FORBIDDEN: frozenset[Permission] = frozenset(
+    {_P.USERS_MANAGE, _P.API_KEYS_MANAGE, _P.INTEGRATIONS_MANAGE}
+)
+
+
+def can_be_shared_demo(role: Role) -> bool:
+    return not (ROLE_PERMISSIONS[role] & DEMO_FORBIDDEN)
+
+
 def permissions_for(role: Role) -> frozenset[Permission]:
     return ROLE_PERMISSIONS[role]
 

@@ -9,7 +9,7 @@
 
 **EU AI Act compliance as code.** Annexa finds the AI systems in your codebase, works out which AI Act obligations apply to each one and from when, routes every classification through human review, and keeps a signed, tamper-evident record of how those systems behave in production.
 
-**[Try the live demo](https://annexa-nc1l.onrender.com/console/login)**: click *Explore the demo* to look around a sample organisation as a read-only auditor. It runs on a free server, so the first visit can take up to a minute to wake up.
+**[Try the live demo](https://annexa-nc1l.onrender.com/console/login)**: click *Explore the demo* to step into a sample organisation as its compliance officer and try everything; it resets every night. It runs on a free server, so the first visit can take up to a minute to wake up.
 
 https://github.com/user-attachments/assets/5114f529-a3bf-49ee-9ed9-38ca507b2afc
 

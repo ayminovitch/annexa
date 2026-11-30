@@ -41,6 +41,7 @@ from annexa.identity.domain.policies import (
     API_KEY_ALLOWED_SCOPES,
     actor_of,
     can_assign_role,
+    can_be_shared_demo,
     permissions_for,
     require,
 )
@@ -266,7 +267,7 @@ class AuthService:
             raise AuthenticationError("The demo is not available on this instance.")
         async with self._uow_factory(None) as uow:
             user = await uow.users.get_by_email(self._demo_email)
-        if user is None or not user.is_active or user.role != Role.AUDITOR:
+        if user is None or not user.is_active or not can_be_shared_demo(user.role):
             raise AuthenticationError("The demo is not available on this instance.")
         return await self._issue(user, "auth.demo_login")
 
