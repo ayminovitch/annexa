@@ -106,10 +106,25 @@ def db_init(
                     text("SELECT 1 FROM pg_roles WHERE rolname = :role"), {"role": role}
                 )
                 literal = await conn.scalar(text("SELECT quote_literal(:p)"), {"p": app_password})
-                verb = "ALTER" if exists else "CREATE"
-                await conn.execute(
-                    text(f"{verb} ROLE {role} LOGIN PASSWORD {literal} NOSUPERUSER NOBYPASSRLS")
-                )
+                if exists:
+                    await conn.execute(text(f"ALTER ROLE {role} LOGIN PASSWORD {literal}"))
+                    flags = (
+                        await conn.execute(
+                            text(
+                                "SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = :role"
+                            ),
+                            {"role": role},
+                        )
+                    ).one()
+                    if flags.rolsuper or flags.rolbypassrls:
+                        raise RuntimeError(
+                            f"Role {role} is a superuser or bypasses row-level security. "
+                            "Drop it or choose another role name."
+                        )
+                else:
+                    await conn.execute(
+                        text(f"CREATE ROLE {role} LOGIN PASSWORD {literal} NOSUPERUSER NOBYPASSRLS")
+                    )
                 done.append(f"role {role} {'updated' if exists else 'created'}")
                 database = await conn.scalar(text("SELECT current_database()"))
                 quoted = await conn.scalar(text("SELECT quote_ident(:d)"), {"d": database})
@@ -120,7 +135,12 @@ def db_init(
             await engine.dispose()
         return done
 
-    for step in asyncio.run(work()):
+    try:
+        steps = asyncio.run(work())
+    except RuntimeError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    for step in steps:
         typer.echo(f"ok  {step}")
 
 
