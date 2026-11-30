@@ -9,6 +9,8 @@ Annexa keeps a register of the AI systems your organisation builds or uses, tell
 
 It is open source under Apache 2.0, and you run it on your own infrastructure.
 
+[Try the live demo](https://annexa-nc1l.onrender.com/console/login) and click *Explore the demo* to look around a sample organisation as a read-only auditor. The first visit can take up to a minute while the free server wakes up.
+
 ![The Annexa console showing a register of AI systems](images/console-register.png)
 
 ## Who it is for

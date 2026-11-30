@@ -5,8 +5,11 @@
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 ![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)
 [![Docs](https://img.shields.io/badge/docs-ayminovitch.github.io%2Fannexa-14213d.svg)](https://ayminovitch.github.io/annexa/)
+[![Live demo](https://img.shields.io/badge/live%20demo-annexa--nc1l.onrender.com-ffcc00.svg)](https://annexa-nc1l.onrender.com/console/login)
 
 **EU AI Act compliance as code.** Annexa finds the AI systems in your codebase, works out which AI Act obligations apply to each one and from when, routes every classification through human review, and keeps a signed, tamper-evident record of how those systems behave in production.
+
+**[Try the live demo](https://annexa-nc1l.onrender.com/console/login)**: click *Explore the demo* to look around a sample organisation as a read-only auditor. It runs on a free server, so the first visit can take up to a minute to wake up.
 
 ![Home in the Annexa console: the task deck, today's goal, the road to the next deadline and team momentum](docs/images/console-home.png)
 
