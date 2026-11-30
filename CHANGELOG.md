@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-11-30
+
+### Added
+
+- A public demo runs at https://annexa-nc1l.onrender.com, linked from the README and the documentation.
+- `RUN_MIGRATIONS=true` makes the container apply database migrations before it starts, and the image honours `PORT`.
+
+### Fixed
+
+- The web app starts on Render: the image starts from a script instead of a custom start command, which Render runs without a shell.
+- `annexa-admin db-init` can run again on a hosted database such as Neon. It changed an existing role's superuser setting, which only a superuser may do; it now only resets the password and checks the role is still restricted.
+
 ## [0.4.0] - 2026-11-30
 
 ### Added

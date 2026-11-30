@@ -128,7 +128,7 @@ Migrations are tested upgrade, downgrade and upgrade again in CI, and `alembic c
 ## Verifying a release
 
 ```bash
-cosign verify ghcr.io/ayminovitch/annexa:0.4.0 \
+cosign verify ghcr.io/ayminovitch/annexa:0.4.1 \
   --certificate-identity-regexp "https://github.com/ayminovitch/annexa/.github/workflows/release.yml@.*" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
