@@ -7,12 +7,6 @@ services:
     dockerContext: .
     healthCheckPath: /health/live
     autoDeploy: true
-    dockerCommand: >-
-      sh -c "alembic upgrade head
-      && export PROMETHEUS_MULTIPROC_DIR=/tmp/annexa-metrics
-      && mkdir -p $PROMETHEUS_MULTIPROC_DIR
-      && exec uvicorn annexa.entrypoints.api:app --host 0.0.0.0 --port 8000 --workers 1
-      --proxy-headers --forwarded-allow-ips '*' --no-server-header"
     envVars:
       - key: PORT
         value: "8000"
@@ -20,6 +14,10 @@ services:
         value: production
       - key: WEB_CONCURRENCY
         value: "1"
+      - key: RUN_MIGRATIONS
+        value: "true"
+      - key: FORWARDED_ALLOW_IPS
+        value: "*"
       - key: DATABASE_POOL_SIZE
         value: "3"
       - key: DEMO_LOGIN_EMAIL

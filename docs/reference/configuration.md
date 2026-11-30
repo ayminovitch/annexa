@@ -17,6 +17,15 @@ In production (`ENVIRONMENT=production`), Annexa refuses to start without `JWT_S
 | `REDIS_URL` | `redis://127.0.0.1:6379/0` | Rate limits, the job queue and the scheduler. |
 | `MAX_REQUEST_BYTES` | `2097152` | Largest request body. Media inspection allows 25 MB. |
 
+The container image also reads these when it starts the web app:
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `RUN_MIGRATIONS` | `false` | `true` runs `alembic upgrade head` with `MIGRATION_DATABASE_URL` before the app starts. Use it where you can't run a separate migration step, such as Render's free plan. |
+| `PORT` | `8000` | Port the web app listens on. |
+| `WEB_CONCURRENCY` | `2` | Uvicorn worker processes. |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Proxies trusted to set `X-Forwarded-*` headers. `*` behind a platform's own load balancer. |
+
 ## Secrets
 
 | Variable | Purpose |

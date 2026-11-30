@@ -61,6 +61,7 @@ COPY --chown=annexa:annexa migrations ./migrations
 COPY --chown=annexa:annexa rulepacks ./rulepacks
 COPY --chown=annexa:annexa catalog ./catalog
 COPY --chown=annexa:annexa evals ./evals
+COPY --chown=annexa:annexa --chmod=0755 deploy/docker/start-web.sh /app/start-web.sh
 
 USER annexa
 
@@ -69,4 +70,4 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
     CMD ["python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health/live', timeout=3).status == 200 else 1)"]
 
-CMD ["sh", "-c", "export PROMETHEUS_MULTIPROC_DIR=/tmp/annexa-metrics && rm -rf \"$PROMETHEUS_MULTIPROC_DIR\" && mkdir -p \"$PROMETHEUS_MULTIPROC_DIR\" && exec uvicorn annexa.entrypoints.api:app --host 0.0.0.0 --port 8000 --workers ${WEB_CONCURRENCY} --proxy-headers --forwarded-allow-ips ${FORWARDED_ALLOW_IPS} --no-server-header"]
+CMD ["/app/start-web.sh"]
