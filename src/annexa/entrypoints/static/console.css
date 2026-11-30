@@ -553,3 +553,4 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) { min-height
 .examples-label { margin: 1.5rem 0 0; font-weight: 700; font-size: var(--step--1); color: var(--ink-soft); }
 .answer { max-width: 52rem; }
 .catalog-picker { margin-bottom: 1.5rem; }
+.rail-session .link-button { white-space: nowrap; }
